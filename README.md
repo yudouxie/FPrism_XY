@@ -82,7 +82,7 @@ See [Upgrade Log.txt](Upgrade%20Log.txt) for the full change history.
 
 ### Built for large local libraries
 
-If your music lives on a local drive or NAS and there is a lot of it, this theme puts its effort into the library:
+If your music lives mostly on a local drive or NAS and there is a lot of it, this theme is a particularly good fit. Besides its looks, its focus is on how the library and the playlist organize and present a large collection:
 
 - **Library**: browse by album / artist / genre / folder; lists expand to show tracks; the folder view follows the real directory structure;
 - **Search**: library search accepts keywords and foobar2000 query syntax; matching folders expand automatically in the folder view, with Expand all / Collapse all;

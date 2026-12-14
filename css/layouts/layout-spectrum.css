@@ -1,0 +1,248 @@
+
+#view-nowplaying[data-layout="spectrum"] {
+  position: relative;
+  overflow: hidden;
+  
+  container-type: inline-size;
+}
+
+
+#view-nowplaying[data-layout="spectrum"] #spectrum-bg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+#view-nowplaying[data-layout="spectrum"] #spectrumBgCanvas {
+  width: 100%; height: 100%;
+  display: block;
+}
+
+#view-nowplaying[data-layout="spectrum"] .spectrum-bg-overlay {
+  display: none;
+}
+
+
+.spectrum-stars {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+#view-nowplaying[data-layout="spectrum"] .spectrum-stars {
+  opacity: 1;
+}
+
+.spectrum-moon {
+  position: absolute;
+  top: 6%;
+  right: 8%;
+  width: 70px;
+  height: 70px;
+  filter: drop-shadow(0 0 10px rgba(255,236,179,0.6)) drop-shadow(0 0 25px rgba(255,236,179,0.3));
+  animation: specMoonGlow 4s ease-in-out infinite alternate;
+}
+.spectrum-moon svg { width: 100%; height: 100%; display: block; }
+@keyframes specMoonGlow {
+  from { filter: drop-shadow(0 0 8px rgba(255,236,179,0.5)) drop-shadow(0 0 20px rgba(255,236,179,0.25)); }
+  to   { filter: drop-shadow(0 0 14px rgba(255,236,179,0.75)) drop-shadow(0 0 32px rgba(255,236,179,0.4)); }
+}
+
+.spectrum-stars-container {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+}
+.spec-star {
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+  animation: specTwinkle var(--dur, 3s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+.spec-star.bright {
+  box-shadow: 0 0 4px #fff, 0 0 8px rgba(255,255,255,0.5);
+}
+@keyframes specTwinkle {
+  0%, 100% { opacity: var(--min-op, 0.2); transform: scale(0.8); }
+  50%      { opacity: 1; transform: scale(1.2); }
+}
+
+.spec-shooting-star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 2px rgba(255,255,255,0.8);
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+.spec-shooting-star::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 80px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8));
+  transform: translateX(-80px);
+}
+.spec-shooting-star.active {
+  animation: specShoot 1.2s linear forwards;
+}
+@keyframes specShoot {
+  0%   { opacity: 1; transform: rotate(45deg) translateX(0); }
+  100% { opacity: 0; transform: rotate(45deg) translateX(350px); }
+}
+
+
+#view-nowplaying[data-layout="spectrum"] .np-main {
+  position: relative;
+  z-index: 1;
+  width: 100%; height: 100%;
+  padding: 0;
+}
+#view-nowplaying[data-layout="spectrum"] .lyrics-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5vh;
+  width: 100%; height: 90%;
+  padding: 0 4vw;
+  box-sizing: border-box;
+  margin: auto 0;
+}
+
+#view-nowplaying[data-layout="spectrum"] #cover-art {
+  width: 38vh;
+  height: 38vh;
+  max-width: 42vw;
+  max-height: 42vw;
+  border-radius: 14px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1);
+  backdrop-filter: blur(20px);
+}
+#view-nowplaying[data-layout="spectrum"] #cover-art img {
+  border-radius: 14px;
+}
+#view-nowplaying[data-layout="spectrum"] .cover-placeholder {
+  border-radius: 14px;
+  font-size: 14vh;
+}
+
+#view-nowplaying[data-layout="spectrum"] #cl1-disc,
+#view-nowplaying[data-layout="spectrum"] #cl1-disc-hole-small {
+  display: none !important;
+}
+
+
+#view-nowplaying[data-layout="spectrum"] .np-info-area {
+  text-align: center;
+  align-items: center;
+  max-width: 80vw;
+}
+#view-nowplaying[data-layout="spectrum"] #trackTitle {
+  font-size: clamp(20px, 3.5vh, 38px);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  color: var(--text-primary);
+}
+#view-nowplaying[data-layout="spectrum"] #trackArtist {
+  font-size: clamp(14px, 2vh, 22px);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  color: var(--text-secondary);
+}
+#view-nowplaying[data-layout="spectrum"] #trackAlbum,
+#view-nowplaying[data-layout="spectrum"] #trackYear {
+  font-size: clamp(12px, 1.6vh, 16px);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  color: var(--text-muted);
+}
+#view-nowplaying[data-layout="spectrum"] #trackMeta {
+  color: var(--text-muted);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+#view-nowplaying[data-layout="spectrum"] #trackRating .star {
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+
+#view-nowplaying[data-layout="spectrum"] #progressBar {
+  background: rgba(255,255,255,0.15);
+}
+#view-nowplaying[data-layout="spectrum"] #timeCurrent,
+#view-nowplaying[data-layout="spectrum"] #timeTotal {
+  color: var(--text-secondary);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+#view-nowplaying[data-layout="spectrum"] #playback-controls button {
+  color: var(--text-primary);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+#view-nowplaying[data-layout="spectrum"] #playback-controls button:hover {
+  color: var(--text-primary);
+}
+#view-nowplaying[data-layout="spectrum"] #volume-area {
+  color: var(--text-secondary);
+}
+#view-nowplaying[data-layout="spectrum"] #volumeBar {
+  background: rgba(255,255,255,0.15);
+}
+
+
+#view-nowplaying[data-layout="spectrum"] #progress-area,
+#view-nowplaying[data-layout="spectrum"] #volume-area {
+  display: grid;
+  grid-template-columns: var(--np-ctrl-side, 44px) minmax(0, 1fr) var(--np-ctrl-side, 44px);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+#view-nowplaying[data-layout="spectrum"] #timeCurrent,
+#view-nowplaying[data-layout="spectrum"] #timeTotal,
+#view-nowplaying[data-layout="spectrum"] #btnMute,
+#view-nowplaying[data-layout="spectrum"] #volumeText {
+  justify-self: center;
+  min-width: 0;
+  text-align: center;
+  transform: none;
+}
+
+
+#view-nowplaying[data-layout="spectrum"] #spectrum-area {
+  display: none !important;
+}
+
+
+#view-nowplaying:not([data-layout="spectrum"]) #spectrum-bg {
+  display: none;
+}
+
+
+@container (max-width: 900px) {
+  
+  #view-nowplaying[data-layout="spectrum"] .lyrics-left {
+    gap: 4vh;
+    padding: 0 5cqw;
+  }
+  
+  #view-nowplaying[data-layout="spectrum"] #cover-art {
+    height: min(40vh, 76cqw);
+    width: auto;
+    aspect-ratio: 1;
+    max-width: 100%;
+    max-height: none;
+    flex-shrink: 1;
+  }
+  
+  #view-nowplaying[data-layout="spectrum"] .np-info-area {
+    max-width: min(100%, 520px);
+    gap: 2.8vh;
+  }
+}

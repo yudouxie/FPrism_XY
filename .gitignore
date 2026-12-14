@@ -1,0 +1,11 @@
+# 本机配置（含个人路径与设置）/ local config with personal paths and settings
+*.cfg
+
+# 诊断与截图 / diagnostics and screenshots
+diag*.json
+/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*.png
+
+# 系统文件 / OS files
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,95 @@
+
+#view-nowplaying[data-layout="sidebar"] {
+  position: relative;     
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  
+  container-type: inline-size;
+}
+#view-nowplaying[data-layout="sidebar"] .np-main {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4vw;
+  padding: 2vh 4vw;
+}
+#view-nowplaying[data-layout="sidebar"] #cover-art {
+  width: min(60vh, 60vw);
+  height: min(60vh, 60vw);
+  max-width: 800px;
+  max-height: 800px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  flex-shrink: 0;
+}
+#view-nowplaying[data-layout="sidebar"] .cover-placeholder { font-size: 22vh; }
+#view-nowplaying[data-layout="sidebar"] .np-info-area {
+  align-items: flex-start;
+  max-width: 38vw;
+  gap: 1.5vh;
+}
+#view-nowplaying[data-layout="sidebar"] #track-info { text-align: left; }
+#view-nowplaying[data-layout="sidebar"] #trackTitle { font-size: clamp(18px, 2.7vh, 30px); }
+#view-nowplaying[data-layout="sidebar"] #trackArtist { font-size: clamp(15px, 2vh, 20px); }
+#view-nowplaying[data-layout="sidebar"] #trackAlbum { font-size: clamp(12px, 1.4vh, 15px); }
+#view-nowplaying[data-layout="sidebar"] #trackMeta { justify-content: flex-start; }
+#view-nowplaying[data-layout="sidebar"] #progress-area { justify-content: flex-start; }
+#view-nowplaying[data-layout="sidebar"] #timeCurrent, #view-nowplaying[data-layout="sidebar"] #timeTotal { font-size: var(--ctrl-num-size); min-width: 36px; }
+
+#view-nowplaying[data-layout="sidebar"] #playback-controls { width: 100%; justify-content: center; gap: 8px; }
+#view-nowplaying[data-layout="sidebar"] #playback-controls button { font-size: clamp(18px, 2vh, 22px); }
+#view-nowplaying[data-layout="sidebar"] #playback-controls #btnOrder { font-size: 14px; }
+#view-nowplaying[data-layout="sidebar"] #playback-controls #btnPlay { font-size: clamp(26px, 3vh, 32px); width: clamp(44px, 5vh, 56px); height: clamp(44px, 5vh, 56px); }
+
+#view-nowplaying[data-layout="sidebar"] #volume-area { justify-content: flex-start; }
+#view-nowplaying[data-layout="sidebar"] #volumeText { font-size: var(--ctrl-num-size); }
+
+#view-nowplaying[data-layout="sidebar"] #timeTotal,
+#view-nowplaying[data-layout="sidebar"] #volumeText { text-align: right; }
+#view-nowplaying[data-layout="sidebar"] #btnMute { font-size: clamp(16px, 1.8vh, 18px); }
+#view-nowplaying[data-layout="sidebar"] #spectrum-area { display: none; }   
+#view-nowplaying[data-layout="sidebar"] .np-info-area { min-height: 30vh; } 
+#view-nowplaying[data-layout="sidebar"] #progressBar { min-width: 120px; }   
+#view-nowplaying[data-layout="sidebar"] #volumeBar { min-width: 80px; }     
+
+
+@container (max-width: 900px) {
+  
+  #view-nowplaying[data-layout="sidebar"] .lyrics-left {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2vh;
+    padding: 2vh 4cqw;      
+    min-height: 0;
+    overflow-y: auto;       
+  }
+  
+  #view-nowplaying[data-layout="sidebar"] #cover-art {
+    height: min(46vh, 78cqw);
+    width: auto;
+    aspect-ratio: 1;
+    flex-shrink: 1;
+    min-height: 0;
+  }
+  
+  #view-nowplaying[data-layout="sidebar"] .np-info-area {
+    width: min(100%, 460px);
+    max-width: none;
+    min-height: auto;
+    gap: 1.2vh;
+  }
+  
+}
+
+/* 等级 / 编码徽章：与采样率 / 编码那行对齐，靠右（不占行高） */
+#view-nowplaying[data-layout="sidebar"] #track-info { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+#view-nowplaying[data-layout="sidebar"] #trackTitle  { grid-row: 1; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #trackArtist { grid-row: 2; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #trackAlbum  { grid-row: 3; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #trackYear   { grid-row: 4; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #trackMeta   { grid-row: 5; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #trackRating { grid-row: 6; grid-column: 1; }
+#view-nowplaying[data-layout="sidebar"] #track-codec-badge { grid-row: 5; grid-column: 1; justify-self: end; align-self: center; margin: 0; z-index: 1; }

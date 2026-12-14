@@ -1,0 +1,142 @@
+
+#view-nowplaying[data-layout="immersive"] {
+  position: relative;
+  overflow: hidden;
+  
+  container-type: inline-size;
+}
+
+#view-nowplaying[data-layout="immersive"] .np-main {
+  position: relative;
+  width: 100%; height: 100%;
+  padding: 0;
+}
+#view-nowplaying[data-layout="immersive"] #cover-art {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 0;
+  
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 70%);
+}
+
+#view-nowplaying[data-layout="immersive"] #albumCover {
+  object-fit: contain;
+}
+#view-nowplaying[data-layout="immersive"] .cover-placeholder { border-radius: 0; font-size: 22vh; }  
+#view-nowplaying[data-layout="immersive"] .np-info-area {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  margin: 0 3vw 3vh;
+  
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    "info      info      info"
+    "progress  controls  volume"
+    "spectrum  spectrum  spectrum";
+  column-gap: 2.5vw;
+  row-gap: 1vh;
+  align-items: center;
+  padding: 14px 24px 14px;
+  
+  background: rgba(var(--bg-primary-c), 0.62);
+  border-radius: 18px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#view-nowplaying[data-layout="immersive"] #track-info        { grid-area: info; }
+#view-nowplaying[data-layout="immersive"] #progress-area     { grid-area: progress; }
+#view-nowplaying[data-layout="immersive"] #playback-controls { grid-area: controls; }
+#view-nowplaying[data-layout="immersive"] #volume-area       { grid-area: volume; }
+#view-nowplaying[data-layout="immersive"] #spectrum-area     { grid-area: spectrum; }
+#view-nowplaying[data-layout="immersive"] #trackTitle {
+  font-size: clamp(20px, 3.8vh, 36px);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+#view-nowplaying[data-layout="immersive"] #trackArtist {
+  font-size: clamp(14px, 2vh, 20px);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+#view-nowplaying[data-layout="immersive"] #trackAlbum {
+  font-size: clamp(12px, 1.5vh, 16px);
+  text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+}
+#view-nowplaying[data-layout="immersive"] #spectrum-area { height: 6vh; }
+#view-nowplaying[data-layout="immersive"] #playback-controls { gap: 8px; }
+#view-nowplaying[data-layout="immersive"] #playback-controls button { font-size: clamp(18px, 2vh, 22px); }
+#view-nowplaying[data-layout="immersive"] #playback-controls #btnOrder { font-size: 14px; }
+#view-nowplaying[data-layout="immersive"] #playback-controls #btnPlay { font-size: clamp(26px, 3vh, 32px); width: clamp(44px, 5vh, 56px); height: clamp(44px, 5vh, 56px); }
+
+
+
+#view-nowplaying[data-layout="immersive"][data-cd-state="playing"] #cl1-disc-rotation {
+  animation-play-state: running;
+}
+
+
+@container (max-width: 900px) {
+  #view-nowplaying[data-layout="immersive"] .np-info-area {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "info     info"
+      "controls controls"   
+      "progress volume"     
+      "spectrum spectrum";
+  }
+  
+  #view-nowplaying[data-layout="immersive"] #playback-controls { justify-content: center; }
+
+  
+  #view-nowplaying[data-layout="immersive"] #volume-area { position: relative; }
+  #view-nowplaying[data-layout="immersive"] #volumeText { display: none; }
+  #view-nowplaying[data-layout="immersive"] #volumeBar {
+    position: absolute;
+    bottom: calc(100% + 8px);   
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 72px;
+    flex: none;
+    opacity: 0;
+    visibility: hidden;         
+    transition: opacity 0.15s, visibility 0.15s;
+  }
+  
+  #view-nowplaying[data-layout="immersive"] #volume-area:hover #volumeBar,
+  #view-nowplaying[data-layout="immersive"] #volume-area.vol-open #volumeBar {
+    opacity: 1;
+    visibility: visible;
+  }
+  
+  #view-nowplaying[data-layout="immersive"] #volumeFill {
+    position: absolute;
+    left: 0; right: 0; bottom: 0; top: auto;
+    width: 100%;
+    height: var(--vol-pct, 100%);
+  }
+  #view-nowplaying[data-layout="immersive"] #volumeThumb {
+    top: auto;
+    bottom: var(--vol-pct, 0%);
+    left: 50%;
+    transform: translate(-50%, 50%);
+    transition: opacity 0.15s, bottom 0.1s linear;
+  }
+  
+  #view-nowplaying[data-layout="immersive"] #volumeBar::before {
+    top: 0; bottom: -14px; left: -12px; right: -12px;
+  }
+}
+

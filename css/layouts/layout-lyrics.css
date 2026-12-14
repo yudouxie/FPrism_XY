@@ -1,0 +1,281 @@
+
+
+
+
+#view-nowplaying[data-layout="lyrics"] {
+  position: relative;
+  overflow: hidden;
+  
+  container-type: inline-size;
+  
+  --np-lyr-left-max: min(34vw, 44vh);
+}
+
+#view-nowplaying[data-layout="lyrics"] .np-main {
+  
+  display: flex;
+  flex-direction: row;
+  align-items: center;       
+  justify-content: stretch;
+  gap: 3vw;
+  height: 100%;
+  padding: 5vh 4vw;          
+  box-sizing: border-box;
+  min-height: 0;
+}
+#view-nowplaying[data-layout="lyrics"] .lyrics-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;        
+  justify-content: center;    
+  gap: 2vh;
+  flex: 0 0 40%;              
+  min-width: 280px;           
+  min-height: 0;
+  max-height: 100%;
+  height: auto;               
+}
+#view-nowplaying[data-layout="lyrics"] #cover-art {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: var(--np-lyr-left-max, 320px);  
+  margin: 0 auto;
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  flex-shrink: 0;
+}
+#view-nowplaying[data-layout="lyrics"] .cover-placeholder { font-size: 18vh; }
+#view-nowplaying[data-layout="lyrics"] .np-info-area {
+  align-items: center;
+  text-align: center;
+  gap: 1.2vh;
+  max-width: var(--np-lyr-left-max, 320px);  
+  margin: 0 auto;
+  width: 100%;
+}
+
+
+/* 等级 / 编码徽章：所有播放视图通用 */
+#track-codec-badge {
+  display: block;
+  width: fit-content;
+  margin: 6px auto 0;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: clamp(11px, 1.3vh, 14px);
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+#track-codec-badge:empty { display: none; }
+#track-codec-badge.level-dsd { background: #8b5cf6; color: #fff; }
+#track-codec-badge.level-dts { background: #f59e0b; color: #fff; }
+#track-codec-badge.level-hires { background: #10b981; color: #fff; }
+#track-codec-badge.level-hq { background: #14b8a6; color: #fff; }
+#track-codec-badge.level-cd { background: #3b82f6; color: #fff; }
+#track-codec-badge.level-lossy { background: #ec4899; color: #fff; }
+
+#view-nowplaying[data-layout="lyrics"] #trackTitle { font-size: clamp(17px, 2.5vh, 26px); }
+#view-nowplaying[data-layout="lyrics"] #trackArtist { font-size: clamp(13px, 1.7vh, 18px); }
+#view-nowplaying[data-layout="lyrics"] #trackAlbum { font-size: clamp(11px, 1.3vh, 14px); }
+#view-nowplaying[data-layout="lyrics"] #progress-area { width: 100%; max-width: none; }
+#view-nowplaying[data-layout="lyrics"] #playback-controls { gap: 8px; }
+#view-nowplaying[data-layout="lyrics"] #playback-controls button { font-size: clamp(18px, 2vh, 22px); }
+#view-nowplaying[data-layout="lyrics"] #playback-controls #btnOrder { font-size: 14px; }
+#view-nowplaying[data-layout="lyrics"] #playback-controls #btnPlay { font-size: clamp(26px, 3vh, 32px); width: clamp(44px, 5vh, 56px); height: clamp(44px, 5vh, 56px); }
+
+#view-nowplaying[data-layout="lyrics"] #volume-area { width: 100%; max-width: 240px; }
+#view-nowplaying[data-layout="lyrics"] #spectrum-area { display: none; }  
+
+
+#view-nowplaying[data-layout="lyrics"] #lyrics-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;                    
+  max-height: 100%;
+  height: 100%;
+}
+#view-nowplaying[data-layout="lyrics"] #lyrics-content {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-anchor: none;
+  text-align: center;
+  font-size: clamp(16px, 2.2vh, 24px);
+  line-height: 1;                         
+  color: var(--text-secondary);
+  
+  padding: 10vh 2vw 16vh;                      
+  mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#view-nowplaying[data-layout="lyrics"] #lyrics-content::-webkit-scrollbar {
+  display: none;
+}
+#view-nowplaying[data-layout="lyrics"] .lyric-line {
+  display: block;
+  margin: 28px 0;
+  line-height: 1.6;
+  transition: none;
+  opacity: 0.65;
+  word-wrap: break-word;
+}
+
+#view-nowplaying[data-layout="lyrics"] .lyric-line.first {
+  margin: 20px 0 2px;
+}
+#view-nowplaying[data-layout="lyrics"] .lyric-line.last {
+  margin: 2px 0 20px;
+}
+#view-nowplaying[data-layout="lyrics"] .lyric-line.active {
+  opacity: 1;
+  color: var(--accent-primary);
+  font-weight: 600;
+  font-size: 1.2em;
+  text-shadow: 0 0 12px var(--accent-glow);
+}
+#view-nowplaying[data-layout="lyrics"] .lyric-line.passed {
+  opacity: 0.25;
+}
+
+#view-nowplaying[data-layout="lyrics"] .lyric-line.first.active,
+#view-nowplaying[data-layout="lyrics"] .lyric-line.last.active {
+  font-size: 1.15em;
+  transform: scale(1.02);
+}
+#view-nowplaying[data-layout="lyrics"] #lyrics-empty,
+#view-nowplaying[data-layout="lyrics"] #lyrics-loading {
+  font-size: clamp(14px, 1.8vh, 18px);
+  color: var(--text-secondary);
+  opacity: 0.6;
+  font-style: italic;
+}
+#view-nowplaying[data-layout="lyrics"] .lyric-meta {
+  font-size: 0.7em;
+  color: var(--text-secondary);
+  opacity: 0.5;
+  margin-top: 2vh;
+  padding-top: 1vh;
+  border-top: 1px solid var(--bg-hover);
+}
+
+
+#lyrics-tools { display: none; }
+#view-nowplaying[data-layout="lyrics"] #lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  z-index: 5;
+}
+
+#view-nowplaying[data-layout="lyrics"] #lyrics-toggle-karaoke .toggle-icon { transform: translateY(-2px); }
+
+
+#view-nowplaying[data-layout="lyrics"][data-lyr-swap="true"] .np-main {
+  flex-direction: row-reverse;
+}
+
+
+
+#view-nowplaying[data-layout="lyrics"] .lyr-char {
+  display: inline-block;
+  background-image: linear-gradient(to right,
+    var(--accent-primary) var(--p, 0%),
+    var(--text-muted) var(--p, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  transition: background-image 0.05s linear;
+  will-change: background-image;
+}
+
+#view-nowplaying[data-layout="lyrics"] .lyric-line:not(.active) .lyr-char {
+  background: none;
+  -webkit-text-fill-color: var(--text-secondary);
+  color: var(--text-secondary);
+}
+
+
+@container (max-width: 900px) {
+  
+  #view-nowplaying[data-layout="lyrics"] .np-main,
+  #view-nowplaying[data-layout="lyrics"][data-lyr-swap="true"] .np-main {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 1vh;
+    padding: 2vh 4cqw;            
+  }
+
+  
+  #view-nowplaying[data-layout="lyrics"] #lyrics-area {
+    order: -1;
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    
+    min-height: min(18vh, 150px);
+  }
+  
+  #view-nowplaying[data-layout="lyrics"] #lyrics-content {
+    padding: 6vh 3cqw;
+    
+    font-size: clamp(15px, min(2.4vh, 5.2cqw), 22px);
+  }
+
+  
+  #view-nowplaying[data-layout="lyrics"] .lyrics-left {
+    flex: 0 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-height: none;
+    gap: 1vh;
+    overflow: hidden;
+  }
+  
+  #view-nowplaying[data-layout="lyrics"] #cover-art {
+    height: min(24vh, 56cqw);
+    width: auto;                  
+    max-width: 100%;
+    flex-shrink: 1;               
+  }
+  
+  #view-nowplaying[data-layout="lyrics"] .np-info-area {
+    width: min(100%, 460px);
+    max-width: none;
+    gap: 0.8vh;
+  }
+  
+  #view-nowplaying[data-layout="lyrics"] #lyrics-swap-btn { display: none; }
+}
+
+#view-nowplaying[data-layout="sidebar"] #track-codec-badge { margin-left: 0; }
+
+/* 歌词视图：等级 / 编码徽章放在封面上方（单独一份，其他视图不显示） */
+#lyr-codec-badge { display: none; }
+#view-nowplaying[data-layout="lyrics"] #track-codec-badge { display: none; }
+#view-nowplaying[data-layout="lyrics"] #lyr-codec-badge {
+  display: block; width: fit-content; margin: 0 auto; padding: 2px 10px; border-radius: 10px;
+  font-size: clamp(11px, 1.3vh, 14px); font-weight: 600; font-family: var(--font-mono);
+  letter-spacing: .5px; white-space: nowrap; flex-shrink: 0;
+}
+#view-nowplaying[data-layout="lyrics"] #lyr-codec-badge:empty { display: none; }
+#lyr-codec-badge.level-dsd { background: #8b5cf6; color: #fff; }
+#lyr-codec-badge.level-dts { background: #f59e0b; color: #fff; }
+#lyr-codec-badge.level-hires { background: #10b981; color: #fff; }
+#lyr-codec-badge.level-hq { background: #14b8a6; color: #fff; }
+#lyr-codec-badge.level-cd { background: #3b82f6; color: #fff; }
+#lyr-codec-badge.level-lossy { background: #ec4899; color: #fff; }

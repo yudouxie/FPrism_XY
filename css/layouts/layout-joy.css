@@ -1,0 +1,622 @@
+/* 山脉布局（joy）：沿用经典布局的封面/信息/控制排布，进度条与下方频谱区换成山脉背景 + 频段功率 + 波形进度条 */
+
+#view-nowplaying[data-layout="joy"] {
+  position: relative;     
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  
+  container-type: inline-size;
+}
+#view-nowplaying[data-layout="joy"] .np-main {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vh;
+  padding: 0.5vh 4vw;
+}
+#view-nowplaying[data-layout="joy"] .np-info-area {
+  /* 宽度跟随封面+CD（封面向右移出 50%，合计 1.5 倍封面宽），随窗口动态变化 */
+  width: calc(min(46vh, 62cqw) * 1.5);
+  max-width: 92cqw;
+  gap: 0.8vh;
+  flex: none;
+}
+#view-nowplaying[data-layout="joy"] #cover-art {
+  
+  flex: 0 1 auto;
+  height: min(46vh, 62cqw);
+  width: auto;             
+  min-height: min(18vh, 62cqw);   
+  max-height: none;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius);
+  overflow: visible;
+  position: relative;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  transition: transform 2s linear;
+}
+
+
+#view-nowplaying[data-layout="joy"] #albumCover,
+#view-nowplaying[data-layout="joy"] .cover-placeholder {
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: opacity 2s linear;
+}
+
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] #albumCover,
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] .cover-placeholder,
+#view-nowplaying[data-layout="joy"][data-cd-state="paused"] #albumCover,
+#view-nowplaying[data-layout="joy"][data-cd-state="paused"] .cover-placeholder {
+  opacity: 0.9;
+}
+
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] #cover-art {
+  transform: translateX(-25%);
+}
+#view-nowplaying[data-layout="joy"][data-cd-state="paused"] #cover-art {
+  transform: translateX(-25%);
+}
+#view-nowplaying[data-layout="joy"][data-cd-state="stopped"] #cover-art {
+  transform: translateX(0);
+}
+
+
+#cl1-disc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  z-index: -1;
+  border-radius: 50%;
+  overflow: hidden;
+  transform: translateX(0);
+  transition: transform 2s linear;
+  pointer-events: none;
+}
+
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] #cl1-disc,
+#view-nowplaying[data-layout="joy"][data-cd-state="paused"] #cl1-disc {
+  transform: translateX(50%);
+}
+#view-nowplaying[data-layout="joy"][data-cd-state="stopped"] #cl1-disc {
+  transform: translateX(0);
+}
+
+
+#cl1-disc-shadow {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  pointer-events: none;
+  z-index: 1;
+}
+
+
+#cl1-disc-rotation {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  overflow: hidden;
+  animation: cl1-spin 20s linear infinite;
+  animation-play-state: paused;
+  background: radial-gradient(circle at 30% 30%, #2a2a2a 0%, #1a1a1a 50%, #0a0a0a 100%);
+  z-index: 0;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] #cl1-disc-rotation {
+  animation-play-state: running;
+}
+
+#cl1-disc-rotation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      rgba(255,255,255,0.03) 0deg,
+      transparent 3deg,
+      transparent 7deg,
+      rgba(255,255,255,0.03) 10deg,
+      rgba(255,255,255,0.01) 20deg,
+      transparent 30deg,
+      transparent 180deg,
+      rgba(255,255,255,0.02) 200deg,
+      transparent 240deg,
+      rgba(255,255,255,0.04) 260deg,
+      transparent 280deg,
+      rgba(255,255,255,0.02) 300deg,
+      transparent 360deg),
+    radial-gradient(circle at 30% 30%,
+      rgba(255,255,255,0.08) 0%,
+      transparent 50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+
+#cl1-disc-hole {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.6);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+  z-index: 2;
+  pointer-events: none;
+}
+
+
+#cl1-disc-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.4);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+  z-index: 1;
+  pointer-events: none;
+}
+
+
+#cl1-disc-hole-small {
+  position: absolute;
+  top: 50%;
+  width: 4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.95);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1);
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0s;       
+}
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] #cl1-disc-hole-small,
+#view-nowplaying[data-layout="joy"][data-cd-state="paused"] #cl1-disc-hole-small {
+  left: 100%;
+  transform: translate(-50%, -50%);
+  opacity: 1;
+  transition: opacity 0s 2s;    
+}
+
+@keyframes cl1-spin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+#view-nowplaying[data-layout="joy"] .cover-placeholder { font-size: 18vh; display: none; }
+
+#view-nowplaying[data-layout="joy"] .cover-placeholder {
+  transform: translateY(-20%);
+}
+#view-nowplaying[data-layout="joy"] #trackTitle { font-size: clamp(18px, 2.7vh, 30px); }
+#view-nowplaying[data-layout="joy"] #trackArtist { font-size: clamp(15px, 2vh, 20px); }
+#view-nowplaying[data-layout="joy"] #trackAlbum { font-size: clamp(12px, 1.4vh, 15px); }
+#view-nowplaying[data-layout="joy"] #trackMeta { }
+
+#view-nowplaying[data-layout="joy"] #progress-area { max-width: min(92cqw, 640px); }
+#view-nowplaying[data-layout="joy"] #timeCurrent, #view-nowplaying[data-layout="joy"] #timeTotal { font-size: var(--ctrl-num-size); min-width: 36px; }
+#view-nowplaying[data-layout="joy"] #playback-controls button { font-size: clamp(18px, 2vh, 22px); }
+#view-nowplaying[data-layout="joy"] #playback-controls #btnOrder { font-size: 14px; }
+#view-nowplaying[data-layout="joy"] #playback-controls #btnPlay { font-size: clamp(26px, 3vh, 32px); width: clamp(44px, 5vh, 56px); height: clamp(44px, 5vh, 56px); }
+#view-nowplaying[data-layout="joy"] #playback-controls #btnPlay:hover { box-shadow: 0 0 20px var(--accent-glow); }
+
+/* ---- 经典布局：进度 + 控制键 + 音量 同一行（总宽近似封面+CD），
+        左右两列等宽（1fr），控制键始终处于整行水平正中 ---- */
+#view-nowplaying[data-layout="joy"] #volumeText { font-size: var(--ctrl-num-size); }
+#view-nowplaying[data-layout="joy"] #btnMute { font-size: clamp(16px, 1.8vh, 18px); }
+#view-nowplaying[data-layout="joy"] .np-transport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "progress controls volume";
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  max-width: none;
+}
+#view-nowplaying[data-layout="joy"] .np-transport #progress-area {
+  grid-area: progress;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+#view-nowplaying[data-layout="joy"] .np-transport #playback-controls {
+  grid-area: controls;
+  justify-self: center;
+  gap: 8px;
+}
+#view-nowplaying[data-layout="joy"] .np-transport #volume-area {
+  grid-area: volume;
+  justify-self: end;
+  width: clamp(86px, 13cqw, 130px);
+  max-width: none;
+}
+
+/* ---- 经典布局：下方频谱替换为自绘 VU 表 ---- */
+#view-nowplaying[data-layout="joy"] #spectrum-area { display: none; }
+#view-nowplaying[data-layout="joy"] .vu-area {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: clamp(78px, 10vh, 112px);
+}
+
+
+@container (max-width: 900px) {
+  #view-nowplaying[data-layout="joy"] .lyrics-left {
+    gap: 3vh;              
+    padding: 2vh 4vw;      
+  }
+  #view-nowplaying[data-layout="joy"] .np-info-area {
+    gap: 1.6vh;            
+  }
+  #view-nowplaying[data-layout="joy"] .np-transport {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "controls controls"
+      "progress volume";
+    row-gap: 6px;
+  }
+  /* 竖向/窄窗口：音量收为单喇叭，置于进度条右侧，悬停向上展开竖条（同布局3） */
+  #view-nowplaying[data-layout="joy"] .np-transport #volume-area {
+    position: relative;
+    justify-self: end;
+    width: auto;
+  }
+  #view-nowplaying[data-layout="joy"] #volumeText { display: none; }
+  #view-nowplaying[data-layout="joy"] #volumeBar {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 72px;
+    flex: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s, visibility 0.15s;
+  }
+  #view-nowplaying[data-layout="joy"] #volume-area:hover #volumeBar,
+  #view-nowplaying[data-layout="joy"] #volume-area.vol-open #volumeBar {
+    opacity: 1;
+    visibility: visible;
+  }
+  #view-nowplaying[data-layout="joy"] #volumeFill {
+    position: absolute;
+    left: 0; right: 0; bottom: 0; top: auto;
+    width: 100%;
+    height: var(--vol-pct, 100%);
+  }
+  #view-nowplaying[data-layout="joy"] #volumeThumb {
+    top: auto;
+    bottom: var(--vol-pct, 0%);
+    left: 50%;
+    transform: translate(-50%, 50%);
+    transition: opacity 0.15s, bottom 0.1s linear;
+  }
+  #view-nowplaying[data-layout="joy"] #volumeBar::before {
+    top: 0; bottom: -14px; left: -12px; right: -12px;
+  }
+}
+
+/* ---------- 山脉布局专属 ---------- */
+#joy-layer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+#view-nowplaying[data-layout="joy"] #joy-layer { display: block; }
+#joy-terrain { position: absolute; left: 0; right: 0; top: -6%; bottom: 0; width: 100%; height: 106%; display: block; z-index: -1; pointer-events: none; }
+
+#view-nowplaying[data-layout="joy"] .np-main { position: relative; z-index: 1; padding-bottom: clamp(150px, 25vh, 240px); }
+#view-nowplaying[data-layout="joy"] .vu-area,
+#view-nowplaying[data-layout="joy"] #spectrum-area { display: none !important; }
+
+#joy-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  padding: 0 clamp(16px, 4vw, 56px) clamp(8px, 1.6vh, 16px);
+  display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 16px);
+  pointer-events: auto; isolation: isolate;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Cascadia Mono", monospace;
+  font-size: 10px; letter-spacing: .04em; color: var(--text-secondary);
+}
+.joy-spec { position: relative; padding-left: 26px; }
+.joy-hz { position: relative; height: 18px; font-size: 12px; }
+.joy-hzt { position: absolute; top: 0; transform: translateX(-50%); opacity: .75; white-space: nowrap; }
+.joy-hzt:first-child { transform: none; }
+.joy-hzt:last-child { transform: translateX(-100%); }
+.joy-plot {
+  position: relative; height: clamp(54px, 9vh, 96px);
+  background-image: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--text-secondary) 22%, transparent) 0 1px, transparent 1px calc(100% / 6));
+  border-bottom: 1px solid color-mix(in srgb, var(--text-secondary) 22%, transparent);
+}
+.joy-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+@container (max-width: 900px) {
+  #view-nowplaying[data-layout="joy"] .np-main { padding-bottom: clamp(140px, 24vh, 220px); }
+}
+
+/* ---------- 信息行（进度线与频谱之间）：声场 + 相关度 / BPM / 动态 / 响度，统一成同一种“指标块” ---------- */
+.joy-info { display: none; }
+#view-nowplaying[data-joy-info="1"] .joy-info { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; padding-left: 26px; min-height: clamp(118px, 16vh, 140px); }
+.joy-gwrap { position: relative; width: 112px; height: 112px; flex: none; margin-right: 22px; border: 1px solid color-mix(in srgb, var(--text-secondary) 30%, transparent); }
+#joy-gonio { width: 100%; height: 100%; display: block;
+  background:
+    linear-gradient(to right, transparent calc(50% - .5px), color-mix(in srgb, var(--text-secondary) 28%, transparent) 50%, transparent calc(50% + .5px)),
+    linear-gradient(to bottom, transparent calc(50% - .5px), color-mix(in srgb, var(--text-secondary) 28%, transparent) 50%, transparent calc(50% + .5px)); }
+.joy-gwrap .gl, .joy-gwrap .gr { position: absolute; top: 3px; font-style: normal; opacity: .55; font-size: 10px; }
+.joy-gwrap .gl { left: 5px; } .joy-gwrap .gr { right: 5px; }
+.joy-blk { flex: 1 1 0; min-width: 120px; display: flex; flex-direction: column; padding: 0 clamp(14px, 1.6vw, 26px);
+  border-left: 1px solid color-mix(in srgb, var(--text-secondary) 22%, transparent); }
+.joy-h { display: flex; justify-content: space-between; align-items: baseline; height: 18px; font-size: 12px; opacity: .85; }
+.joy-h b { font-weight: 400; color: var(--text-primary); opacity: 1; }
+.joy-num { height: clamp(34px, 5vh, 46px); display: flex; align-items: baseline; gap: 8px; color: var(--accent-primary);
+  font-size: clamp(26px, 4.2vh, 40px); line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.joy-num small { font-size: 11px; color: var(--text-secondary); opacity: .8; }
+.joy-blk .joy-bar { margin-top: auto; }
+.joy-bar { position: relative; height: 6px; background: color-mix(in srgb, var(--text-secondary) 20%, transparent); }
+.joy-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent-primary); }
+.joy-bar i:not(.fill) { position: absolute; top: -4px; bottom: -4px; left: -10%; width: 4px; margin-left: -2px; background: var(--accent-primary); }
+.joy-bar u { position: absolute; top: -4px; bottom: -4px; width: 2px; left: -10%; background: var(--text-primary); text-decoration: none; }
+.joy-cbar { height: 6px; background: linear-gradient(to right, transparent 49.6%, color-mix(in srgb, var(--text-secondary) 55%, transparent) 49.6% 50.4%, transparent 50.4%), color-mix(in srgb, var(--text-secondary) 20%, transparent); }
+.joy-cbar i { left: 50%; }
+.joy-ticks { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; opacity: .55; }
+.joy-sub { display: flex; gap: 16px; margin-top: 7px; height: 14px; align-items: center; opacity: .85; }
+.joy-sub b { font-weight: 400; color: var(--text-primary); }
+
+/* ---------- 上下 / 左右切换按钮 ---------- */
+#joy-orient-btn {
+  position: absolute; top: 10px; left: 14px; z-index: 3; pointer-events: auto;
+  width: 28px; height: 24px; border-radius: 4px; cursor: pointer; font-size: 14px; line-height: 1;
+  color: var(--text-secondary); background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 30%, transparent);
+  opacity: .5; transition: opacity .15s, color .15s;
+}
+#joy-orient-btn:hover { opacity: 1; color: var(--accent-primary); }
+
+/* ---------- 左右布局：封面与信息在左，面板在右 ---------- */
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) .np-main { padding-bottom: 0; padding-right: 50%; }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) #joy-panel {
+  top: 0; bottom: 0; left: auto; width: 50%;
+  justify-content: center; padding: 10.5vh clamp(16px, 3vw, 48px) 10.5vh 0;
+  gap: clamp(14px, 2.6vh, 28px);
+}
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) .joy-plot { height: clamp(80px, 16vh, 160px); }
+
+/* ---------- 进度 / 音量：沿用原有控件（搬进面板），这里只调整排布 ---------- */
+.joy-prog, .joy-vol { padding-left: 26px; }
+.joy-prog #progress-area, .joy-vol #volume-area { width: 100%; max-width: none; margin: 0; }
+.joy-vol #volume-area { gap: 10px; }
+.joy-vol #volumeBar { flex: 1; width: auto; max-width: none; }
+
+/* ---------- 只留旋转的 CD：去掉封面盒子，光盘居中 ---------- */
+#view-nowplaying[data-layout="joy"] #albumCover,
+#view-nowplaying[data-layout="joy"] .cover-placeholder,
+#view-nowplaying[data-layout="joy"][data-cd-state] #albumCover,
+#view-nowplaying[data-layout="joy"][data-cd-state] .cover-placeholder { opacity: 0 !important; visibility: hidden; }
+#view-nowplaying[data-layout="joy"] #cover-art,
+#view-nowplaying[data-layout="joy"][data-cd-state] #cover-art { transform: none !important; box-shadow: none; background: transparent; }
+#view-nowplaying[data-layout="joy"] #cl1-disc,
+#view-nowplaying[data-layout="joy"][data-cd-state] #cl1-disc { transform: none !important; z-index: 1; }
+#view-nowplaying[data-layout="joy"] #cl1-disc-hole-small { display: none !important; }
+
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .np-main { padding-bottom: clamp(380px, 52vh, 470px); }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-plot { height: clamp(60px, 9vh, 92px); }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) #joy-panel { gap: clamp(10px, 2vh, 22px); }
+
+#view-nowplaying[data-layout="joy"] .joy-prog #progress-area { max-width: none; width: 100%; }
+
+
+/* 子块高度：不再有底部信息行 */
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .np-main { padding-bottom: clamp(297px, 39.6vh, 360px); }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-plot { height: clamp(54px, 9vh, 90px); }
+
+/* ---------- 封面周围的旋转圈（正反方向、不同速度；停止播放时静止） ---------- */
+.joy-rings { display: none; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; z-index: -1; pointer-events: none; color: var(--accent-primary); }
+#view-nowplaying[data-layout="joy"][data-joy-frame="1"] .joy-rings { display: block; }
+.joy-rings svg { width: 100%; height: 100%; overflow: visible; }
+.joy-rings .rot { transform-origin: 0 0; animation: joy-rot 90s linear infinite; animation-play-state: paused; }
+.joy-rings .rot.a { animation-duration: 70s; }
+.joy-rings .rot.b { animation-duration: 110s; animation-direction: reverse; }
+.joy-rings .rot.c { animation-duration: 160s; }
+.joy-rings .rot.d { animation-duration: 130s; animation-direction: reverse; }
+.joy-rings .rot.e { animation-duration: 200s; animation-direction: reverse; }
+.joy-rings .rot.f { animation-duration: 240s; }
+.joy-rings .rot.g { animation-duration: 150s; }
+
+#view-nowplaying[data-layout="joy"][data-cd-state="playing"] .joy-rings .rot { animation-play-state: running; }
+@keyframes joy-rot { to { transform: rotate(360deg); } }
+
+/* ---------- CD 尺寸：随窗口放大时增长更缓（线性部分 + 小斜率） ---------- */
+#view-nowplaying[data-layout="joy"] { --jcd: min(calc(140px + 14vh), 52cqw); }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) { --jcd: min(calc(110px + 12vh), 52cqw); }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) { --jcd: min(calc(150px + 14vh), 32cqw); }
+#view-nowplaying[data-layout="joy"] #cover-art { height: var(--jcd); min-height: 0; }
+#view-nowplaying[data-layout="joy"] .np-info-area { width: min(calc(var(--jcd) * 1.9), 94%); max-width: 94%; }
+
+/* 信息行不换行；放不下时由脚本整行隐藏 */
+#view-nowplaying[data-joy-info="1"] .joy-info { overflow: hidden; }
+.joy-blk { min-width: 0; }
+
+/* 点击修复：面板层要压在 .np-main 之上（图层本身不挡鼠标，只有控件接收） */
+#joy-layer { z-index: 2; }
+
+/* 五个指标块等宽等高；声场块的方框随块高自适应 */
+.joy-blk { position: relative; }
+.joy-gblk { padding-left: clamp(8px, 1vw, 16px); padding-right: clamp(8px, 1vw, 16px); }
+.joy-gblk .joy-gwrap { position: absolute; top: 0; bottom: 0; left: clamp(8px, 1vw, 16px); right: clamp(8px, 1vw, 16px); width: auto; height: auto; margin: 0; }
+.joy-gblk .joy-h { position: absolute; top: 5px; left: 0; right: 0; text-align: center; justify-content: center; z-index: 2; pointer-events: none; }
+.joy-gblk { border-left: none; }
+
+/* 曲目信息与 CD 的距离 */
+#view-nowplaying[data-layout="joy"] #cover-art { margin-bottom: var(--jgap, clamp(30px, 6.5vh, 68px)); }
+
+/* 横向时频谱更高（面板纵向有富余） */
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) .joy-spec { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 56vh; }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) .joy-spec .joy-hz { flex: none; }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"]) .joy-plot { flex: 1 1 auto; height: auto; min-height: 120px; }
+
+/* 右左：封面在右，面板在左 */
+#view-nowplaying[data-layout="joy"][data-joy-orient="reverse"] .np-main { padding-right: 4vw; padding-left: 50%; }
+#view-nowplaying[data-layout="joy"][data-joy-orient="reverse"] #joy-panel { left: 0; right: auto; padding: 10.5vh 0 10.5vh clamp(16px, 3vw, 48px); }
+.joy-h { gap: 8px; white-space: nowrap; }
+
+/* 声场框：标题在框内上方居中，L / R 放到底部两角 */
+.joy-gwrap .gl, .joy-gwrap .gr { top: auto; bottom: 3px; }
+.joy-gblk .joy-gwrap #joy-gonio { padding-top: 0; }
+
+/* ---------- 五个指标各成一框；信息行下沿对齐 -10 dB 线（脚本平移） ---------- */
+.joy-spec .joy-info { padding-left: 0; }
+#view-nowplaying[data-joy-info="1"] .joy-info { gap: 10px; overflow: visible; position: relative; z-index: 2; }
+.joy-blk, .joy-gblk {
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 32%, transparent) !important;
+  background: color-mix(in srgb, #000 34%, transparent);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  padding-top: 8px; padding-bottom: 8px;
+}
+.joy-gblk { padding-left: 0; padding-right: 0; }
+.joy-gblk .joy-gwrap { left: 0; right: 0; border: none; }
+#view-nowplaying[data-layout="joy"]:is([data-joy-orient="horizontal"],[data-joy-orient="reverse"])[data-joy-info="1"] .joy-spec { max-height: calc(56vh + 160px); }
+#joy-orient-btn { left: 52px; }
+#view-nowplaying[data-joy-info="1"] .joy-spec .joy-info { padding-left: 0; min-height: 0; }
+.joy-blk { padding-left: 12px !important; padding-right: 12px !important; overflow: hidden; }
+.joy-gblk { padding-left: 0 !important; padding-right: 0 !important; }
+.joy-blk .joy-num { font-size: clamp(22px, 3.4vh, 32px); gap: 5px; white-space: nowrap; }
+.joy-blk .joy-num small { font-size: 10px; }
+.joy-sub { gap: 10px; white-space: nowrap; font-size: 11px; }
+.joy-h { font-size: 11px; }
+/* 指标块高度随面板高度按比例缩放，窄小时压缩内部元素而不是整行消失 */
+.joy-spec .joy-info { min-height: clamp(92px, 14vh, 140px); }
+@container (max-width: 1100px) { .joy-blk .joy-ticks { display: none; } }
+.joy-h span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.joy-blk .joy-sub { gap: 6px; font-size: 10px; overflow: hidden; }
+@media (max-width: 1300px) { .joy-blk .joy-num small { display: none; } }
+
+.joy-spec .joy-info { min-height: clamp(104px, 15vh, 150px); }
+
+.joy-h b.joy-fv { color: var(--accent-primary); font-size: 10px; white-space: nowrap; }
+.joy-gblk .joy-h { justify-content: flex-start; text-align: left; left: 8px; right: auto; }
+.joy-spec .joy-info { min-height: clamp(92px, 14vh, 140px); }
+/* 上轻下重：进度线细，音量线粗 */
+#view-nowplaying[data-layout="joy"] .joy-prog #progressBar { height: 2px; border-radius: 1px; }
+#view-nowplaying[data-layout="joy"] .joy-prog #progressFill { border-radius: 1px; }
+#view-nowplaying[data-layout="joy"] .joy-vol #volumeBar { height: 5px; }
+.joy-h span { flex-shrink: 0; }
+.joy-plot { background-image: none; }
+.joy-h b.joy-fv { color: var(--text-primary); }
+
+/* 去掉 dB 刻度后，左缘统一对齐（进度条 / 频率刻度 / 指标框 / 频谱 / 音量） */
+.joy-prog, .joy-vol, .joy-spec { padding-left: 0 !important; }
+/* 指标框不再压暗背景 */
+.joy-blk, .joy-gblk { background: transparent !important; }
+
+/* 音量 / 频谱一侧整体收到 90% 宽度（CD 侧不变） */
+#view-nowplaying[data-layout="joy"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) #joy-panel { padding-left: calc(clamp(16px, 4vw, 56px) + 5vw); padding-right: calc(clamp(16px, 4vw, 56px) + 5vw); }
+#view-nowplaying[data-layout="joy"][data-joy-orient="horizontal"] #joy-panel { padding-left: 2.5vw; padding-right: calc(clamp(16px, 3vw, 48px) + 2.5vw); }
+#view-nowplaying[data-layout="joy"][data-joy-orient="reverse"] #joy-panel { padding-left: calc(clamp(16px, 3vw, 48px) + 2.5vw); padding-right: 2.5vw; }
+.joy-blk .joy-num small { font-size: 8px; }
+
+/* 左上角页内工具：排布 / 分段数 / LED */
+#joy-tools { position: absolute; top: 10px; left: 52px; z-index: 3; pointer-events: auto; display: flex; align-items: center; gap: 6px; }
+#joy-tools #joy-orient-btn { position: static; }
+#joy-tools #joy-bands-sel, #joy-tools #joy-fps-sel {
+  height: 24px; border-radius: 4px; cursor: pointer; font-size: 11px; line-height: 1; padding: 0 6px;
+  color: var(--text-secondary); background: transparent; border: 1px solid color-mix(in srgb, var(--text-secondary) 30%, transparent);
+  opacity: .5; transition: opacity .15s, color .15s; font-family: inherit;
+}
+#joy-tools #joy-bands-sel option, #joy-tools #joy-fps-sel option { color: #222; background: #fff; }
+#joy-tools #joy-bands-sel:hover, #joy-tools #joy-fps-sel:hover { opacity: 1; color: var(--accent-primary); }
+.joy-vol, .joy-prog { position: relative; z-index: 3; }
+
+/* ---------- 纵向：指标框上移（距进度条减半），频谱拉高到指标框下沿；曲目信息 / 控制下移 10%，CD 下移 5% ---------- */
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-spec { display: flex; flex-direction: column; }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-info { order: 1; margin-top: 11px; }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-hz { order: 2; height: 0; }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-plot { order: 3; height: calc(clamp(54px, 9vh, 90px) + 7px); }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) #cover-art { transform: translateY(calc(var(--jvh, 1vh) * 5 * var(--jk, 1))) !important; }
+#view-nowplaying[data-layout="joy"][data-joy-info="1"]:not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .np-info-area { transform: translateY(calc(var(--jvh, 1vh) * 10 * var(--jk, 1))); }
+
+/* 纵向、窗口矮到指标框被收起时：频谱补上指标框让出的空间 */
+#view-nowplaying[data-layout="joy"]:not([data-joy-info="1"]):not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-plot { height: calc(clamp(54px, 9vh, 96px) + clamp(104px, 15vh, 150px)); }
+#view-nowplaying[data-layout="joy"]:not([data-joy-info="1"]):not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .np-main { padding-bottom: calc(clamp(150px, 25vh, 240px) + clamp(104px, 15vh, 150px)); }
+
+/* 调整窗口时的平滑：位移类变换带一点缓动，指标行出现时淡入 */
+#view-nowplaying[data-layout="joy"] .np-main, #view-nowplaying[data-layout="joy"] .np-info-area, #view-nowplaying[data-layout="joy"] #cover-art { transition: transform .16s ease-out; }
+#view-nowplaying[data-joy-info="1"] .joy-info { animation: joy-fadein .3s ease-out; }
+@keyframes joy-fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* 调整窗口期间不做位移缓动（JS 加 joy-nt），保证对齐按真实布局计算 */
+#view-nowplaying.joy-nt .np-main, #view-nowplaying.joy-nt .np-info-area, #view-nowplaying.joy-nt #cover-art { transition: none !important; }
+
+/* 左上角小工具：跟随全局「播放页小工具自动隐藏」——鼠标进入顶部区域或移到它上面才显示 */
+body.np-tools-autohide #view-nowplaying #joy-tools { opacity: 0; transition: opacity .2s ease; }
+body.np-tools-autohide #view-nowplaying #joy-tools:hover,
+body.np-tools-autohide #view-nowplaying #joy-tools:focus-within,
+body.np-tools-autohide #view-nowplaying.np-tools-show #joy-tools { opacity: 1; }
+
+/* 音色图：与 Stereo 同一套外框，三角形角标放在顶角和底部两角 */
+#joy-tone { width: 100%; height: 100%; display: block; }
+.joy-tblk .joy-gwrap .gt { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); font-style: normal; opacity: .55; font-size: 10px; }
+
+/* Loud 的积分响度标记：改成与 Corr 中点同款的短小白线（不再上下探出条外） */
+.joy-bar u { top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: color-mix(in srgb, var(--text-secondary) 55%, transparent); opacity: 1; }   /* 与 Corr 中点同样的线：同宽同色 */
+
+/* 指标数字 / 标题行字号：由脚本按框宽算出（窄窗口先变小）；没算出来时回到原来的取值 */
+.joy-blk .joy-num { font-size: var(--jnum, clamp(22px, 3.4vh, 32px)); }
+.joy-blk .joy-h, .joy-h { font-size: var(--jh, 11px); }
+.joy-h b.joy-fv { font-size: calc(var(--jh, 11px) - 1px); }
+
+/* 没有封面时的 CD：用强调色画盘面（反光扇形 + 同心纹路 + 中心标签区 + ♫），随强调色变化 */
+#view-nowplaying[data-layout="joy"] #cl1-disc-rotation.no-art {
+  background:
+    radial-gradient(circle closest-side at 50% 50%,
+      color-mix(in srgb, var(--accent-primary) 62%, #0c0c0c) 0 37%,
+      #0c0c0c 37% 38.6%,
+      color-mix(in srgb, var(--accent-primary) 75%, transparent) 38.6% 39.4%,
+      transparent 39.4%),
+    repeating-radial-gradient(circle closest-side at 50% 50%,
+      transparent 0 1.8%,
+      color-mix(in srgb, var(--accent-primary) 20%, transparent) 1.8% 2.2%),
+    conic-gradient(from 25deg,
+      color-mix(in srgb, var(--accent-primary) 40%, #0a0a0a) 0deg,
+      #121212 80deg,
+      color-mix(in srgb, var(--accent-primary) 24%, #0a0a0a) 160deg,
+      #121212 240deg,
+      color-mix(in srgb, var(--accent-primary) 34%, #0a0a0a) 320deg,
+      color-mix(in srgb, var(--accent-primary) 40%, #0a0a0a) 360deg),
+    radial-gradient(circle at 30% 30%, #2a2a2a 0%, #1a1a1a 50%, #0a0a0a 100%);
+}
+#view-nowplaying[data-layout="joy"] #cl1-disc-rotation.no-art::after {
+  content: '\266B';
+  position: absolute; left: 50%; top: calc(50% - 14.6%);
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--jcd, 40vh) * .08); line-height: 1;
+  color: rgba(255,255,255,.88); z-index: 2; pointer-events: none;
+}
+
+/* 等级 / 编码徽章：居中放在 CD 中央，带光晕 */
+#joy-codec-badge { display: none; }
+#view-nowplaying[data-layout="joy"] #track-codec-badge { display: none; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge {
+  display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 3px 1px var(--jglow, #fff), 0 0 8px 2px var(--jglow, #fff);
+  z-index: 12; pointer-events: none; width: fit-content;
+  padding: 2px 10px; border-radius: 10px; font-size: clamp(11px, 1.3vh, 14px); font-weight: 600;
+  font-family: var(--font-mono); letter-spacing: .5px; white-space: nowrap;
+}
+#view-nowplaying[data-layout="joy"] #joy-codec-badge:empty { display: none; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-dsd { --jglow: #8b5cf6; background: #8b5cf6; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-dts { --jglow: #f59e0b; background: #f59e0b; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-hires { --jglow: #10b981; background: #10b981; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-hq { --jglow: #14b8a6; background: #14b8a6; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-cd { --jglow: #3b82f6; background: #3b82f6; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.level-lossy { --jglow: #ec4899; background: #ec4899; color: #fff; }
+#view-nowplaying[data-layout="joy"] #joy-codec-badge.badge-icon { box-shadow: none; filter: drop-shadow(0 0 2px var(--jglow, #fff)) drop-shadow(0 0 5px var(--jglow, #fff)); }

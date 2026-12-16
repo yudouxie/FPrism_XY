@@ -10,15 +10,19 @@
   var BANDS = 200;          // 频段功率图柱数（20Hz–20kHz 对数分布）
   var ROWS = 48;            // 山脉历史行数
   var PTS = 120;            // 山脉每行折线点数
-  var PUSH_MS = 55;         // 每行间隔
+  var PUSH_OPTS = [33, 66, 132];   // 每行间隔（ms）：33 = 频谱每更新一次推一行，66 = 两次，132 = 四次
+  var DB_OPTS = [-60, -66, -72, -78, -84];  // 图表下限 dB
   var DB_FLOOR = -60;       // 图表最低 dB
-  var HZ_TICKS = [[20, '20'], [200, '200'], [1000, '1K'], [2000, '2K'], [5000, '5K'], [10000, '10K'], [20000, '20K']];
+  var LOG_TICKS = [[20, '20'], [200, '200'], [1000, '1K'], [2000, '2K'], [5000, '5K'], [10000, '10K'], [20000, '20K']];
+  var LIN_TICKS = [[20, '20'], [5000, '5K'], [10000, '10K'], [15000, '15K'], [20000, '20K'], [22500, '22.5K']];
+  var FMIN = 20;
   var DB_TICKS = [0, -10, -20, -30, -40, -50, -60];
   var EVT = 'audio:spectrum_joy';
 
+  var REF_F = [16000, 20000], REF_TXT = ['16k', '20k'];   // 辅助线频率；位置与 Hz 刻度用同一个映射（对数 / 线性）
   var S = {
     active: false, built: false, raf: 0, lastFrame: 0, lastPush: 0,
-    subId: null, unsub: null, subToken: 0, scale: 'db',
+    subId: null, unsub: null, subToken: 0, scale: 'db', fmax: 22500, xmode: 'log', dbFloor: -60, pushMs: 66,
     raw: null, lvl: null, peak: null, peakT: null,
     hist: [], histHead: 0, histCount: 0,
     tc: null, bc: null, wc: null, dpr: 1,
@@ -31,8 +35,11 @@
   function allocBands(n) {
     BANDS = n; S.raw = new Float32Array(n); S.lvl = new Float32Array(n); S.peak = new Float32Array(n); S.peakT = new Float32Array(n);
   }
+  // 频率 ↔ 横向位置（0..1）：对数（默认）或线性；主机给的分段是 20 Hz 到 fmax 的对数分布
+  function freqPos(f) { return S.xmode === 'lin' ? (f - FMIN) / (S.fmax - FMIN) : Math.log(f / FMIN) / Math.log(S.fmax / FMIN); }
+  function posFreq(u) { return S.xmode === 'lin' ? FMIN + u * (S.fmax - FMIN) : FMIN * Math.pow(S.fmax / FMIN, u); }
   function readFps() { var v = parseInt(getSet('fb2k_joy_fps', '15'), 10); return [60, 30, 20, 15].indexOf(v) >= 0 ? v : 15; }
-  function readBands() { var v = parseInt(getSet('fb2k_joy_bands', '200'), 10); return [64, 128, 200, 256].indexOf(v) >= 0 ? v : 200; }
+  function readBands() { var v = parseInt(getSet('fb2k_joy_bands', '256'), 10); return [64, 128, 200, 256].indexOf(v) >= 0 ? v : 256; }
   allocBands(200);
   for (var i = 0; i < ROWS; i++) S.hist.push(new Float32Array(PTS));
 
@@ -76,8 +83,12 @@
     layer.innerHTML =
       '<div id="joy-tools">' +
         '<button id="joy-orient-btn" type="button" data-tip="切换上下 / 左右布局" data-i18n-tip="切换上下 / 左右布局">⇄</button>' +
-        '<select id="joy-bands-sel" data-tip="频谱分段数" data-i18n-tip="频谱分段数"><option value="64">64</option><option value="128">128</option><option value="200">200</option><option value="256">256</option></select>' +
-        '<select id="joy-fps-sel" data-tip="动画帧率上限（越低越省 GPU）" data-i18n-tip="动画帧率上限（越低越省 GPU）"><option value="60">60 fps</option><option value="30">30 fps</option><option value="20">20 fps</option><option value="15">15 fps</option></select>' +
+        '<button id="joy-x-btn" type="button" data-tip="横坐标：点击在对数 / 线性之间切换" data-i18n-tip="横坐标：点击在对数 / 线性之间切换">LOG</button>' +
+        '<button id="joy-db-btn" type="button" data-tip="下限 dB：低于它的信号不显示。调低可看到更微弱的高频成分（点击在 −60 / −66 / −72 / −78 / −84 之间切换）" data-i18n-tip="下限 dB：低于它的信号不显示。调低可看到更微弱的高频成分（点击在 −60 / −66 / −72 / −78 / −84 之间切换）">-66 dB</button>' +
+        '<button id="joy-ms-btn" type="button" data-tip="行间隔：每条水平线对应的时间（点击在 33 / 66 / 132 ms 之间切换）" data-i18n-tip="行间隔：每条水平线对应的时间（点击在 33 / 66 / 132 ms 之间切换）">66 ms</button>' +
+        '<button id="joy-ref-btn" type="button" data-tip="辅助线：在山脉底面标出 16 kHz / 20 kHz，可用来判断是否假无损（有损压缩常在这些频率截止，高于它的地方没有起伏）" data-i18n-tip="辅助线：在山脉底面标出 16 kHz / 20 kHz，可用来判断是否假无损（有损压缩常在这些频率截止，高于它的地方没有起伏）">16K/20K</button>' +
+        '<button id="joy-bands-btn" type="button" data-tip="频谱分段数：越多越细，越耗资源（点击在 64 / 128 / 200 / 256 之间切换）" data-i18n-tip="频谱分段数：越多越细，越耗资源（点击在 64 / 128 / 200 / 256 之间切换）">256</button>' +
+        '<button id="joy-fps-btn" type="button" data-tip="动画帧率上限：越低越省 GPU（点击在 15 / 20 / 30 / 60 之间切换）" data-i18n-tip="动画帧率上限：越低越省 GPU（点击在 15 / 20 / 30 / 60 之间切换）">15 fps</button>' +
       '</div>' +
       '<div id="joy-panel">' +
         '<canvas id="joy-terrain"></canvas>' +
@@ -127,22 +138,32 @@
     S.tc = $('#joy-terrain'); S.bc = $('#joy-bands');
 
     var plot = $('.joy-plot', layer);
-    HZ_TICKS.forEach(function (t) {
-      var sp = document.createElement('span');
-      sp.className = 'joy-hzt';
-      sp.dataset.f = t[0];
-      sp.textContent = t[1];
-      $('.joy-hz', layer).appendChild(sp);
-    });
+    S.xmode = getSet('fb2k_joy_xaxis', 'lin') === 'log' ? 'log' : 'lin';
+    var dbv = parseInt(getSet('fb2k_joy_dbfloor', '-66'), 10); S.dbFloor = DB_OPTS.indexOf(dbv) >= 0 ? dbv : -66;
+    var pmv = parseInt(getSet('fb2k_joy_pushms', '66'), 10); S.pushMs = PUSH_OPTS.indexOf(pmv) >= 0 ? pmv : 66;
+    buildHzTicks();
     bindSettings();
     S.built = true;
   }
 
+  function buildHzTicks() {
+    var hz = $('.joy-hz'); if (!hz) return;
+    hz.innerHTML = '';
+    (S.xmode === 'lin' ? LIN_TICKS : LOG_TICKS).forEach(function (t) {
+      if (t[0] > S.fmax) return;
+      var sp = document.createElement('span');
+      sp.className = 'joy-hzt';
+      sp.dataset.f = t[0];
+      sp.textContent = t[1];
+      hz.appendChild(sp);
+    });
+    layoutHz();
+  }
   function layoutHz() {
     var hz = $('.joy-hz'); if (!hz || !S.bw) return;
     Array.prototype.forEach.call(hz.querySelectorAll('.joy-hzt'), function (sp) {
       var f = +sp.dataset.f;
-      sp.style.left = (Math.log(f / 20) / Math.log(1000) * S.bw) + 'px';
+      sp.style.left = (freqPos(f) * S.bw) + 'px';
     });
   }
   var _sz = 0;
@@ -285,20 +306,25 @@
   /* ---------- 频谱数据 ---------- */
   function norm(v) {
     if (S.scale === 'weighted') return Math.min(1, Math.max(0, v));
-    return Math.min(1, Math.max(0, (v - DB_FLOOR) / -DB_FLOOR));
+    return Math.min(1, Math.max(0, (v - S.dbFloor) / -S.dbFloor));
   }
   function startSpectrum() {
     if (S.subId || S.subPending) return;
     S.subPending = true;
     var token = ++S.subToken;
-    inv('audio.subscribeSpectrum', { bands: BANDS, fps: 30, scale: 'db', fftSize: 4096, minFrequency: 20, maxFrequency: 20000, event: EVT }).then(function (r) {
+    inv('audio.subscribeSpectrum', { bands: BANDS, fps: 30, scale: 'db', fftSize: 4096, minFrequency: FMIN, maxFrequency: S.fmaxReq || 22500, event: EVT }).then(function (r) {
       S.subPending = false;
+      if (token === S.subToken && S.active && (!r || !r.success) && (S.fmaxReq || 22500) > 20000) {   // 主机不接受 22.5 kHz 时退回 20 kHz
+        S.fmaxReq = 20000; S.fmax = 20000; buildHzTicks(); S.histCount = 0; startSpectrum(); return;
+      }
       if (token !== S.subToken || !S.active) {
         if (r && r.success) inv('audio.unsubscribeSpectrum', { subscriptionId: r.subscriptionId }).catch(function () {});
         return;
       }
       if (!r || !r.success) return;
       S.subId = r.subscriptionId || true; S.scale = r.scale || 'db';
+      var fm2 = +r.maxFrequency > FMIN ? +r.maxFrequency : (S.fmaxReq || 22500);
+      if (fm2 !== S.fmax) { S.fmax = fm2; buildHzTicks(); S.histCount = 0; }
       S.unsub = window.onEvent(EVT, function (p) {
         var a = p && p.spectrum; if (!a || typeof a.length !== 'number') return;
         var n = a.length;
@@ -331,7 +357,7 @@
     S.histHead = (S.histHead + ROWS - 1) % ROWS;
     var row = S.hist[S.histHead]; S.histCount = Math.min(ROWS, S.histCount + 1);
     for (var x = 0; x < PTS; x++) {
-      var f = x / (PTS - 1) * (BANDS - 1), i0 = Math.floor(f), i1 = Math.min(BANDS - 1, i0 + 1), t = f - i0;
+      var f = Math.min(BANDS - 1, Math.max(0, Math.log(posFreq(x / (PTS - 1)) / FMIN) / Math.log(S.fmax / FMIN) * (BANDS - 1))), i0 = Math.floor(f), i1 = Math.min(BANDS - 1, i0 + 1), t = f - i0;
       row[x] = S.lvl[i0] * (1 - t) + S.lvl[i1] * t;
     }
   }
@@ -340,11 +366,13 @@
     var ctx = c.getContext('2d');
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if (!S.histCount) return;
+    var rowsN = S.histCount || (S.ref ? ROWS : 0);               // 还没有数据时，开着辅助线也画出平坦的底面和两条线
+    if (!rowsN) return;
     var horizon = H * 0.16, r = Math.max(1, ROWS - 1);
     ctx.lineJoin = 'round'; ctx.strokeStyle = S.accent; ctx.lineWidth = 1.1;
     var xs = new Float32Array(PTS), ys = new Float32Array(PTS);
-    for (var e = Math.min(S.histCount, ROWS) - 1; e >= 0; e--) {
+    var rpx = [null, null], rpy = [0, 0];                       // 辅助线：上一行（更远一行）的落点
+    for (var e = Math.min(rowsN, ROWS) - 1; e >= 0; e--) {
       var near = Math.max(0, 1 - e / r);
       var base = horizon + (H * 0.94 - horizon) * near * near;
       var width = W * (0.62 + 0.38 * near);
@@ -354,6 +382,18 @@
       for (var x = 0; x < PTS; x++) {
         var u = x / (PTS - 1), taper = Math.pow(Math.sin(Math.PI * u), 0.45);
         xs[x] = left + u * width; ys[x] = base - amp * row[x] * taper;
+      }
+      // 辅助线（16 kHz / 20 kHz）：画在山脉无起伏时的底面上，再被近处的山遮挡；某频率以上没有起伏的地方线条完整可见
+      if (S.ref) {
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = S.accent; ctx.fillStyle = S.accent; ctx.lineWidth = 1.2;
+        for (var rk = 0; rk < 2; rk++) {
+          var mx = left + Math.min(1, freqPos(REF_F[rk])) * width;
+          ctx.globalAlpha = (0.35 + 0.4 * near) * (S.opacity || 1);
+          if (rpx[rk] != null) { ctx.beginPath(); ctx.moveTo(rpx[rk], rpy[rk]); ctx.lineTo(mx, base); ctx.stroke(); }
+          else { ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(REF_TXT[rk], Math.min(W - 14, mx), base - 4); }
+          rpx[rk] = mx; rpy[rk] = base;
+        }
+        ctx.lineWidth = 1.1;
       }
       // 遮挡：擦除本行折线以下已画的远处线条（窗口半透明时也成立）
       ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1;
@@ -375,15 +415,21 @@
     var pitch = W / BANDS, bw = Math.max(1, pitch - (pitch > 6 ? 2 : 1));
     var g = ctx.createLinearGradient(0, H, 0, 0);
     g.addColorStop(0, 'rgba(255,255,255,0.18)'); g.addColorStop(1, S.accent);
+    var lin = S.xmode === 'lin', bx = null;
+    if (lin) {                                                  // 线性横坐标：分段是对数分布的，按各分段的中心频率换算位置，宽度到下一个分段为止
+      bx = new Float32Array(BANDS + 1);
+      for (var k = 0; k < BANDS; k++) bx[k] = freqPos(FMIN * Math.pow(S.fmax / FMIN, k / (BANDS - 1))) * W;
+      bx[BANDS] = bx[BANDS - 1] + (bx[BANDS - 1] - bx[BANDS - 2]);
+    }
     ctx.beginPath();
-    for (var i = 0; i < BANDS; i++) { var h = Math.round(S.lvl[i] * H); if (h > 0) ctx.rect(i * pitch, H - h, bw, h); }
+    for (var i = 0; i < BANDS; i++) { var h = Math.round(S.lvl[i] * H); if (h > 0) { if (lin) ctx.rect(bx[i], H - h, Math.max(1, bx[i + 1] - bx[i] - 1), h); else ctx.rect(i * pitch, H - h, bw, h); } }
     // 底色：主题强调色半透明，浅色 / 中性配色下柱子也看得见；上面再叠原来的渐变
     ctx.globalAlpha = 0.42; ctx.fillStyle = S.accent; ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = S.accent;
     for (var j = 0; j < BANDS; j++) {
       var ph = Math.round(S.peak[j] * H);
-      if (ph > 1) ctx.fillRect(j * pitch, Math.max(0, H - ph - 3), bw, 2);
+      if (ph > 1) { if (lin) ctx.fillRect(bx[j], Math.max(0, H - ph - 3), Math.max(1, bx[j + 1] - bx[j] - 1), 2); else ctx.fillRect(j * pitch, Math.max(0, H - ph - 3), bw, 2); }
     }
   }
   /* ---------- 音色图（与 Stereo 左右对应）：低 / 中 / 高三频段占比 → 三角形里的一个点，带渐隐拖尾 ---------- */
@@ -582,7 +628,7 @@
       if (nv >= S.peak[i]) { S.peak[i] = nv; S.peakT[i] = now; }
       else if (now - S.peakT[i] > 450) { S.peak[i] = Math.max(nv, S.peak[i] - 0.0016 * dt); anyMove = true; }
     }
-    if ((live || S.histCount) && now - S.lastPush >= PUSH_MS && (live || anyMove)) { S.lastPush = now; pushRow(); S.dirty = true; }
+    if ((live || S.histCount) && now - S.lastPush >= S.pushMs && (live || anyMove)) { S.lastPush = now; pushRow(); S.dirty = true; }
     if (anyMove || S.dirty || live) {
       drawTerrain(); drawBands(dt);
     }
@@ -598,7 +644,8 @@
     var path = tr && (tr.path || tr.absolutePath);
     setFullTip('');
     if (!path) return;
-    if (/\.cue$|\|/i.test(path)) { cueAnalyse(tr, path); return; }   // CUE / 子曲目：按 subsong 路径整轨解码（校验时长）
+    var sub0 = tr && tr.subsong != null ? parseInt(tr.subsong, 10) : NaN;
+    if (/\.cue$|\|/i.test(path) || sub0 > 0) { cueAnalyse(tr, path); return; }   // CUE 分轨（含内嵌 CUE：路径是音频文件、分轨号单独给出）也按分轨解码，不再把整个文件当成这一轨   // CUE / 子曲目：按 subsong 路径整轨解码（校验时长）
     S.anaKey = path; loadFull(tr, path, path);
   }
 
@@ -619,33 +666,48 @@
     });
   }
   function analyseFull(pcm) {
-    var x = pcm.getChannelView(0), sr = pcm.sampleRate, n = x.length;
+    // 保留左右两个声道：响度按标准把两个声道的能量相加；DR 按标准 DR 表的做法：每声道 3 s 块、最响 20% 块的 RMS（含 +3 dB 参考）、次高峰值，再对声道取平均
+    var sr = pcm.sampleRate, nch = Math.max(1, Math.min(pcm.channels || 1, 2)), xs = [], c, i;
+    for (c = 0; c < nch; c++) xs.push(pcm.getChannelView(c));
+    var n = xs[0].length;
     if (n < sr * 4) return null;
-    var f = kInit(sr), pk = 0, bl = Math.round(sr * 0.4), st = Math.round(sr * 0.1), cs = new Float64Array(n + 1);
-    var c1 = f.s1.b, c1a = f.s1.a, c2a = f.s2.a, st0 = f.st[0][0], st1 = f.st[0][1], acc = 0;
-    for (var i = 0; i < n; i++) {
-      var v = x[i], a = v < 0 ? -v : v; if (a > pk) pk = a;
-      var y = c1[0] * v + c1[1] * st0.x1 + c1[2] * st0.x2 - c1a[0] * st0.y1 - c1a[1] * st0.y2;
-      st0.x2 = st0.x1; st0.x1 = v; st0.y2 = st0.y1; st0.y1 = y;
-      var w = y - 2 * st1.x1 + st1.x2 - c2a[0] * st1.y1 - c2a[1] * st1.y2;
-      st1.x2 = st1.x1; st1.x1 = y; st1.y2 = st1.y1; st1.y1 = w;
-      acc += w * w; cs[i + 1] = acc;
+    var cs = new Float64Array(n + 1), pkAll = 0;
+    for (c = 0; c < nch; c++) {
+      var x = xs[c], f = kInit(sr), c1 = f.s1.b, c1a = f.s1.a, c2a = f.s2.a, st0 = f.st[0][0], st1 = f.st[0][1];
+      for (i = 0; i < n; i++) {
+        var v = x[i], a = v < 0 ? -v : v; if (a > pkAll) pkAll = a;
+        var y = c1[0] * v + c1[1] * st0.x1 + c1[2] * st0.x2 - c1a[0] * st0.y1 - c1a[1] * st0.y2;
+        st0.x2 = st0.x1; st0.x1 = v; st0.y2 = st0.y1; st0.y1 = y;
+        var w = y - 2 * st1.x1 + st1.x2 - c2a[0] * st1.y1 - c2a[1] * st1.y2;
+        st1.x2 = st1.x1; st1.x1 = y; st1.y2 = st1.y1; st1.y1 = w;
+        cs[i + 1] += w * w;
+      }
     }
+    for (i = 1; i <= n; i++) cs[i] += cs[i - 1];
     // 积分响度：400 ms 块、100 ms 步进，绝对门限 -70、相对门限 -10
+    var bl = Math.round(sr * 0.4), st = Math.round(sr * 0.1);
     var ms = []; for (var o = 0; o + bl <= n; o += st) ms.push((cs[o + bl] - cs[o]) / bl);
     var g1 = ms.filter(function (m) { return lufs(m) > -70; });
     if (!g1.length) return null;
     var avg = g1.reduce(function (a, b) { return a + b; }, 0) / g1.length, thr = lufs(avg) - 10;
     var g2 = g1.filter(function (m) { return lufs(m) > thr; });
     var il = g2.length ? lufs(g2.reduce(function (a, b) { return a + b; }, 0) / g2.length) : lufs(avg);
-    // 动态范围（DR 算法思路）：3 s 块 RMS，取最响 20% 的均方根，对比峰值
-    var b3 = Math.round(sr * 3), rms = [];
-    for (var p = 0; p + b3 <= n; p += b3) { var s0 = 0; for (var q = p; q < p + b3; q++) s0 += x[q] * x[q]; rms.push(s0 / b3); }
-    if (!rms.length) return null;
-    rms.sort(function (a, b) { return b - a; });
-    var top = Math.max(1, Math.ceil(rms.length * 0.2)), t = 0; for (var j = 0; j < top; j++) t += rms[j];
-    var dr = db(pk) - 10 * Math.log10(Math.max(t / top, 1e-12));
-    return { peak: db(pk), dr: dr, lufs: il };
+    // 动态范围（标准 DR 算法）
+    var b3 = Math.round(sr * 3), nb = Math.floor(n / b3), drSum = 0;
+    if (nb < 1) return null;
+    for (c = 0; c < nch; c++) {
+      var xx = xs[c], rms = [], pks = [];
+      for (var k = 0; k < nb; k++) {
+        var s0 = 0, pk = 0;
+        for (var q = k * b3, e = q + b3; q < e; q++) { var z = xx[q]; s0 += z * z; var az = z < 0 ? -z : z; if (az > pk) pk = az; }
+        rms.push(Math.sqrt(2 * s0 / b3)); pks.push(pk);
+      }
+      rms.sort(function (a, b) { return b - a; }); pks.sort(function (a, b) { return b - a; });
+      var top = Math.max(1, Math.round(nb * 0.2)), t2 = 0; for (var j = 0; j < top; j++) t2 += rms[j] * rms[j];
+      var rmsTop = Math.sqrt(t2 / top), pk2 = pks.length > 1 ? pks[1] : pks[0];
+      drSum += 20 * Math.log10(Math.max(pk2, 1e-6) / Math.max(rmsTop, 1e-6));
+    }
+    return { peak: db(pkAll), dr: drSum / nch, lufs: il, sr: sr, nch: nch };
   }
 
   /* CUE 分轨：用 “文件|subsong:N” 解码整轨；解码长度与曲目时长对不上就放弃（说明主机没按分轨截取） */
@@ -657,7 +719,7 @@
     if (isNaN(sub)) { var m0 = /subsong:(\d+)/i.exec(String((tr && (tr.handle || tr.fullPath || tr.id)) || path)); if (m0) sub = parseInt(m0[1], 10); }
     var p2 = /\|subsong:/i.test(path) ? path : (sub > 0 ? path.replace(/\|.*$/, '') + '|subsong:' + sub : '');
     if (!p2 || !(dur > 5 && dur <= 1500) || !(fbk && fbk.audio && fbk.audio.decodePcm)) return;
-    fbk.audio.decodePcm(p2, { start: 0, end: dur, sampleRate: 11025, mono: true }).then(function (pcm) {
+    fbk.audio.decodePcm(p2, { start: 0, end: dur, sampleRate: dur > 600 ? 11025 : 22050, mono: false }).then(function (pcm) {
       var r = null, ok = false;
       try {
         var x = pcm.getChannelView(0), sr = pcm.sampleRate, len = x.length / sr;
@@ -666,7 +728,7 @@
         ok = true;
         r = analyseFull(pcm);
       } finally { try { pcm.release(); } catch (e) {} }
-      if (ok && r && S.fullKey === key) { setFullRows(r); setFullTip('全曲：DR≈ ' + fm(r.dr) + ' dB · 峰值 ' + fm(r.peak) + ' dBFS · 积分响度 ' + fm(r.lufs) + ' LUFS≈'); }
+      if (ok && r && S.fullKey === key) { setFullRows(r); setFullTip('全曲：DR≈ ' + fm(r.dr) + ' dB · 峰值 ' + fm(r.peak) + ' dBFS · 积分响度 ' + fm(r.lufs) + ' LUFS≈ · ' + r.sr + ' Hz ' + (r.nch === 1 ? '单声道' : '双声道')); }
     }).catch(function () {});
   }
   function loadFull(tr, path, key) {
@@ -676,12 +738,12 @@
     if (!path || /\.cue$|\|/i.test(path) || !(fbk && fbk.audio && fbk.audio.decodePcm)) return;
     if (dur > 1500) return;                                  // 过长的曲目不做全曲解码
     S.fullKey = key;
-    fbk.audio.decodePcm(path, { start: 0, end: dur || undefined, sampleRate: 11025, mono: true }).then(function (pcm) {
+    fbk.audio.decodePcm(path, { start: 0, end: dur || undefined, sampleRate: dur > 600 ? 11025 : 22050, mono: false }).then(function (pcm) {
       var r = null;
       try { r = analyseFull(pcm); } finally { try { pcm.release(); } catch (e) {} }
       if (S.fullKey !== key || !r) return;
       setFullRows(r);
-      setFullTip('全曲：DR≈ ' + fm(r.dr) + ' dB · 峰值 ' + fm(r.peak) + ' dBFS · 积分响度 ' + fm(r.lufs) + ' LUFS≈');
+      setFullTip('全曲：DR≈ ' + fm(r.dr) + ' dB · 峰值 ' + fm(r.peak) + ' dBFS · 积分响度 ' + fm(r.lufs) + ' LUFS≈ · ' + r.sr + ' Hz ' + (r.nch === 1 ? '单声道' : '双声道'));
     }).catch(function () {});
   }
   function syncTrack() {
@@ -689,6 +751,7 @@
       var tr = window.FPTrackFromRes ? window.FPTrackFromRes(r) : r;
       S.dur = (tr && tr.duration) || S.dur || 0;
       var k = tr ? String(tr.path || tr.absolutePath || tr.handle || tr.title || '') : '';
+      if (tr && tr.subsong != null && tr.subsong !== '') k += '#' + tr.subsong;   // 同一个整轨文件里的不同分轨，路径相同，要靠分轨号区分，否则换轨后不会重新分析
       if (k !== S.trackKey) { S.trackKey = k; onTrack(tr); }
     }).catch(function () {});
     inv('playback.getState').then(function (st) { S.playing = !!st && st.state === 'playing'; }).catch(function () {});
@@ -729,18 +792,56 @@
   function bindSettings() {
     allocBands(readBands());
     var o = $('#selJoyOrient'), i = $('#selJoyInfo'), f = $('#chkJoyFrame');
-    var fps = [$('#selJoyFps'), $('#joy-fps-sel')].filter(Boolean);
-    var syncFps = function () { FPS_GAP = 1000 / readFps() - 3; fps.forEach(function (e) { e.value = String(readFps()); }); };
+    var FPS_LIST = [15, 20, 30, 60], BANDS_LIST = [64, 128, 200, 256];
+    var fpsSel = $('#selJoyFps'), fpsBtn = $('#joy-fps-btn');
+    var syncFps = function () { FPS_GAP = 1000 / readFps() - 3; if (fpsSel) fpsSel.value = String(readFps()); if (fpsBtn) fpsBtn.textContent = readFps() + ' fps'; };
     syncFps();
-    fps.forEach(function (e) { e.addEventListener('change', function () { putSet('fb2k_joy_fps', e.value); syncFps(); }); });
-    var nbs = [$('#selJoyBands'), $('#joy-bands-sel')].filter(Boolean);
-    var syncBands = function () { nbs.forEach(function (e) { e.value = String(readBands()); }); };
-    syncBands();
-    nbs.forEach(function (nb) { nb.addEventListener('change', function () {
-      putSet('fb2k_joy_bands', nb.value); allocBands(readBands()); syncBands();
+    if (fpsSel) fpsSel.addEventListener('change', function () { putSet('fb2k_joy_fps', fpsSel.value); syncFps(); });
+    if (fpsBtn) fpsBtn.addEventListener('click', function () { putSet('fb2k_joy_fps', String(FPS_LIST[(FPS_LIST.indexOf(readFps()) + 1) % FPS_LIST.length])); syncFps(); });
+    var bandsSel = $('#selJoyBands'), bandsBtn = $('#joy-bands-btn');
+    var syncBands = function () { if (bandsSel) bandsSel.value = String(readBands()); if (bandsBtn) bandsBtn.textContent = String(readBands()); };
+    var applyBands = function () {
+      allocBands(readBands()); syncBands();
       if (S.active) { stopSpectrum(); startSpectrum(); }
       S.dirty = true;
-    }); });
+    };
+    syncBands();
+    if (bandsSel) bandsSel.addEventListener('change', function () { putSet('fb2k_joy_bands', bandsSel.value); applyBands(); });
+    if (bandsBtn) bandsBtn.addEventListener('click', function () { putSet('fb2k_joy_bands', String(BANDS_LIST[(BANDS_LIST.indexOf(readBands()) + 1) % BANDS_LIST.length])); applyBands(); });
+    var xb = $('#joy-x-btn');
+    if (xb) {
+      var syncX = function () { xb.textContent = S.xmode === 'lin' ? 'LIN' : 'LOG'; };
+      syncX();
+      xb.addEventListener('click', function () {
+        S.xmode = S.xmode === 'lin' ? 'log' : 'lin'; putSet('fb2k_joy_xaxis', S.xmode); syncX();
+        buildHzTicks(); S.histCount = 0; S.dirty = true;          // 旧的几行按原来的映射画的，换坐标后重新积累
+      });
+    }
+    var dbb = $('#joy-db-btn');
+    if (dbb) {
+      var syncDb = function () { dbb.textContent = S.dbFloor + ' dB'; };
+      syncDb();
+      dbb.addEventListener('click', function () {
+        S.dbFloor = DB_OPTS[(DB_OPTS.indexOf(S.dbFloor) + 1) % DB_OPTS.length]; putSet('fb2k_joy_dbfloor', String(S.dbFloor)); syncDb();
+        S.histCount = 0; S.dirty = true;
+      });
+    }
+    var msb = $('#joy-ms-btn');
+    if (msb) {
+      var syncMs = function () { msb.textContent = S.pushMs + ' ms'; };
+      syncMs();
+      msb.addEventListener('click', function () {
+        S.pushMs = PUSH_OPTS[(PUSH_OPTS.indexOf(S.pushMs) + 1) % PUSH_OPTS.length]; putSet('fb2k_joy_pushms', String(S.pushMs)); syncMs();
+        S.histCount = 0; S.dirty = true;
+      });
+    }
+    var rb = $('#joy-ref-btn');
+    if (rb) {
+      S.ref = getSet('fb2k_joy_ref', 'false') === 'true';
+      var syncRef = function () { rb.classList.toggle('on', !!S.ref); };
+      syncRef();
+      rb.addEventListener('click', function () { S.ref = !S.ref; putSet('fb2k_joy_ref', S.ref ? 'true' : 'false'); syncRef(); S.dirty = true; });
+    }
     if (o) { o.value = getSet('fb2k_joy_orient', 'vertical'); o.addEventListener('change', function () { putSet('fb2k_joy_orient', o.value); size(); }); }
     if (i) { i.value = getSet('fb2k_joy_info', 'auto'); i.addEventListener('change', function () { putSet('fb2k_joy_info', i.value); size(); }); }
     if (f) { f.checked = getSet('fb2k_joy_frame', 'true') !== 'false'; f.addEventListener('change', function () { putSet('fb2k_joy_frame', f.checked ? 'true' : 'false'); applyMode(); }); }

@@ -2436,7 +2436,10 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 12px;
-  white-space: nowrap;
+  white-space: normal;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 8px));   /* 短提示仍是一行；长提示自动换行，不再超出窗口 */
+  line-height: 1.5;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.12s;

@@ -205,6 +205,9 @@
 #view-nowplaying[data-layout="classic"] #trackArtist { font-size: clamp(15px, 2vh, 20px); }
 #view-nowplaying[data-layout="classic"] #trackAlbum { font-size: clamp(12px, 1.4vh, 15px); }
 #view-nowplaying[data-layout="classic"] #trackMeta { }
+/* 等级徽章贴近上方曲目信息，与下方进度条拉开距离（对齐星光频谱页的观感） */
+#view-nowplaying[data-layout="classic"] #track-codec-badge { margin: 0 auto 1vh; }
+#view-nowplaying[data-layout="classic"] #trackRating { margin-top: 2px; }
 
 #view-nowplaying[data-layout="classic"] #progress-area { max-width: min(92cqw, 640px); }
 #view-nowplaying[data-layout="classic"] #timeCurrent, #view-nowplaying[data-layout="classic"] #timeTotal { font-size: var(--ctrl-num-size); min-width: 36px; }

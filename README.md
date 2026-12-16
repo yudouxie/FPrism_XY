@@ -29,8 +29,8 @@
 - **媒体库**：按专辑 / 艺术家 / 流派 / 文件夹四种方式浏览，列表可展开看曲目，文件夹视图按真实目录结构显示；
 - **搜索**：曲库搜索支持关键词和 foobar2000 查询语法，文件夹视图里命中的目录自动展开，并带“全部展开 / 全部折叠”；
 - **两种视图**：播放列表有方格视图（专辑封面墙）和列表视图（专辑分组，可折叠），大列表使用虚拟滚动；
-- **整轨 + CUE**：自动处理同一张唱片的整轨与分轨、外部 CUE 与内嵌 CUE 重复的问题，并在曲目标签还没读取时自动读取，数量对不上会提示；
-- **读取标签**：媒体库工具栏的按钮可一次读取库里未读取的标签，并列出需要留意的 CUE 或文件。
+- **整轨 + CUE**：自动处理同一张唱片的整轨与分轨、外部 CUE 与内嵌 CUE 重复的问题，实际加入的曲目比应有的少时会提示，标签信息还没读取的曲目也会提示读取方法；
+- **库检查**：媒体库工具栏的按钮会列出库里标签信息还没读取的 CUE 和音频文件，方便你找出有问题的文件。
 
 ### 截图
 
@@ -87,8 +87,8 @@ If your music lives mostly on a local drive or NAS and there is a lot of it, thi
 - **Library**: browse by album / artist / genre / folder; lists expand to show tracks; the folder view follows the real directory structure;
 - **Search**: library search accepts keywords and foobar2000 query syntax; matching folders expand automatically in the folder view, with Expand all / Collapse all;
 - **Two views**: the playlist has a grid view (cover wall) and a list view (album groups, collapsible), with virtual scrolling for big lists;
-- **Whole file + CUE**: duplicates between whole-album files and split tracks, or external and embedded CUE, are handled automatically; unread tags are read before sending, and a warning appears if the count falls short;
-- **Read tags**: a button in the library toolbar reads all tags that have not been read yet and lists the CUE or audio files that need attention.
+- **Whole file + CUE**: duplicates between whole-album files and split tracks, or external and embedded CUE, are handled automatically; a warning appears if fewer tracks than expected are added, and tracks whose tags have not been read yet come with a hint on how to read them;
+- **Library check**: a button in the library toolbar lists the CUE and audio files whose tags have not been read yet, so you can find problem files.
 
 ### Screenshots
 

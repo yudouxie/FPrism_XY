@@ -338,17 +338,21 @@
     const t = document.createElement('div');
     t.className = `toast toast-${type || 'info'}`;
     t.textContent = T(msg);
-    // 提示放在右上角，位于最小化/最大化按钮左侧
-    var _rx = 140;
+    // 提示放在顶栏，窗口控制按钮左侧，同一时间只显示一条；从按钮处向左滑出，再向左滑走
+    var _rx = 140, _top = 0, _h = 0;
     ['#tb-win-controls', '#tb-win-controls-cb'].forEach(function (s) {
       var w = $(s);
       if (!w) return;
       var r = w.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) _rx = Math.max(12, Math.round(window.innerWidth - r.left) + 12);
+      if (r.width > 0 && r.height > 0) { _rx = Math.max(12, Math.round(window.innerWidth - r.left)); _top = Math.round(r.top); _h = Math.round(r.height); }
     });
     c.style.right = _rx + 'px';
+    c.style.top = _top + 'px';
+    c.style.height = (_h || 32) + 'px';
+    t.title = t.textContent;
+    c.querySelectorAll('.toast').forEach(function (o) { clearTimeout(o._tm); o.remove(); });
     c.appendChild(t);
-    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, (dur || 3000) * 2);
+    t._tm = setTimeout(() => { t.classList.add('toast-leave'); setTimeout(() => t.remove(), 400); }, (dur || 3000) * 2);
     return t;
   }
   window.toast = toast;
@@ -686,7 +690,7 @@
     var m = /\|subsong:(\d+)/i.exec(raw);
     if ((isNaN(sub) || sub <= 0) && m) sub = parseInt(m[1], 10);
     if (isNaN(sub) || sub < 0) sub = 0;
-    return { path: raw.replace(/\|subsong:\d+/i, ''), subsong: sub };
+    return { path: raw.replace(/\|subsong:\d*$/i, '').replace(/\|subsong:\d+/i, ''), subsong: sub };
   }
 
   // 发给 addHandles 的曲目清单：统一成 { path, subsong }（路径不带“|subsong:N”后缀），
@@ -810,61 +814,10 @@
     }).map(function(o) { return o.r; });
   }
 
-  // 发送前先让 foobar2000 读取“信息还没读出来”的 CUE 分轨和普通文件（等同于在库里右键选“属性”），否则这些分轨加不进播放列表。
-  // 每隔几秒查一次剩余数量并显示在提示里；剩余数在减少就一直等（最长 10 分钟），连续 45 秒没有进展就照常发送（只触发一次读取，不重复弹窗），
-  // 由发送后的数量提示兜底。找不到“属性”命令时直接照常发送。
-  function _findMenuItem(items, re) {
-    for (var i = 0; i < (items || []).length; i++) {
-      var it = items[i], label = String(it.displayLabel || it.label || '').replace(/&/g, '').trim();
-      if (it.commandId != null && re.test(label)) return it;
-      var kids = it.children || it.submenu;
-      if (kids && kids.length) { var f = _findMenuItem(kids, re); if (f) return f; }
-    }
-    return null;
-  }
-  // 读过之后标题仍然为空的分轨（CUE 里本来就没写标题），之后不再当成“没读过”；存在 localStorage，重载主题后仍有效
-  var _noTitleKeys = (function() { try { return new Set(JSON.parse(localStorage.getItem('fb2k_notitle_cue') || '[]')); } catch (e) { return new Set(); } })();
-  function _saveNoTitleKeys() { try { localStorage.setItem('fb2k_notitle_cue', JSON.stringify(Array.from(_noTitleKeys).slice(-5000))); } catch (e) {} }
-  async function ensureInfoRead(rows, requery) {
-    var keyOf = function(r) { var h = libRowToHandle(r); return h ? h.path + '|' + h.subsong : ''; };
-    // 没读过：CUE 分轨看标题是否为空（CUE 分轨的时长在库里常为 0，不能用）；普通文件看时长是否为 0（读过一定有时长，标题可能是用文件名补的，不能用）
-    var isUnread = function(r) {
-      if (_noTitleKeys.has(keyOf(r))) return false;
-      if (/\.cue(\||$)/i.test(String(r.absolutePath || r.path || ''))) return !String(r.title || '').trim();
-      return !(parseFloat(r.duration) > 0);   // 普通文件：读过一定有时长；标题可能是用文件名补的，不能看标题
-    };
-    // 只看真正会被发送的条目：整轨与单曲文件已经去重掉的 CUE 分轨，不需要读
-    var unreadOf = function(list) { return cueDedupeRows(list).filter(isUnread); };
-    var unread = unreadOf(rows);
-    if (!unread.length) return rows;
-    var note = toast(Tf('正在读取 {0} 首曲目的信息…', unread.length), 'info', 300000);
-    var sleep = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
-    try {
-      var handles = unread.map(libRowToHandle).filter(function(h) { return h && h.path; });
-      var m = await invoke('menu.getContextMenu', { mode: 'handles', handles: handles.slice(0, 50) });
-      var it = _findMenuItem(m && m.items, /^(属性|Properties)(\.\.\.|…)?$/i);
-      if (!it) return rows;
-      var run = invoke('menu.runContextCommandById', { id: it.commandId, mode: 'handles', handles: handles }).catch(function() {});
-      await Promise.race([run, sleep(3000)]);
-      var first = unread.length, best = first, lastChange = Date.now(), deadline = Date.now() + 10 * 60 * 1000;
-      while (Date.now() < deadline) {
-        await sleep(3000);
-        var r2 = await requery();
-        if (r2 && r2.length) rows = r2;
-        unread = unreadOf(rows);
-        if (note) note.textContent = unread.length ? Tf('正在读取信息，还剩 {0} 首（读完后请点属性窗口的 OK）…', unread.length) : '';
-        if (!unread.length) break;
-        if (unread.length < best) { best = unread.length; lastChange = Date.now(); }
-        else if (Date.now() - lastChange > 45000) break;
-      }
-      // 读取跑完后仍然没有标题的，就是 CUE 里没写标题的分轨：记下来，本次运行里不再等、不再弹窗
-      unread.forEach(function(r) { _noTitleKeys.add(keyOf(r)); });
-      _saveNoTitleKeys();
-    } catch (e) {
-    } finally {
-      if (note && note.remove) note.remove();
-    }
-    return rows;
+  // 标签信息还没读取：CUE 分轨看标题是否为空（CUE 分轨的时长在库里常为 0，不能用）；普通文件看时长是否为 0
+  function isUnreadRow(r) {
+    if (/\.cue(\||$)/i.test(String(r.absolutePath || r.path || ''))) return !String(r.title || '').trim();
+    return !(parseFloat(r.duration) > 0);
   }
 
   function cleanAddHandles(list) {
@@ -875,7 +828,7 @@
     }).filter(function(h) { return h && h.path; });
   }
   // 发给 addHandles 的只要 { path, subsong }，不带备选信息
-  function plainH(handles) { return handles.map(function(h) { return { path: h.path, subsong: h.subsong }; }); }
+  function plainH(handles) { return handles.map(function(h) { return { path: h.path, subsong: (parseInt(h.subsong, 10) > 0 ? parseInt(h.subsong, 10) : 0) }; }); }
 
   function menuHoverBg() {
     try {
@@ -1104,10 +1057,35 @@
             };
           })(it._onClick);
         } else {
-          (function(cmdId, opts) {
+          (function(cmdId, opts, lbl) {
             li.onclick = function(ce) {
               ce.stopPropagation();
               if (menuUI) menuUI.suspend();
+              // “打开所在文件夹”：CUE 分轨的路径带“|subsong:N”，foobar 自带命令可能把它当文件夹而报错；改为与库原生界面一致：定位到 CUE 所指的音频文件（分轨则是该轨的文件），取不到时才定位 CUE 本身
+              if (opts.mode === 'handles' && opts.handles && opts.handles.length && /open containing folder|所在的?文件夹|文件位置|所在位置/i.test(lbl) && fb && fb.shell && fb.shell.showInExplorer) {
+                var _h0 = opts.handles[0];
+                var _cuePath = String(_h0.path || '').replace(/^file:\/{1,3}/i, '').replace(/\|subsong:\d*$/i, '');
+                if (_cuePath) {
+                  var _full = parseInt(_h0.subsong, 10) > 0 ? _cuePath + '|subsong:' + parseInt(_h0.subsong, 10) : _cuePath;
+                  var _reveal = function(rp) { fb.shell.showInExplorer(rp).catch(function() {}); closeCtxMenu(); };
+                  if (!/\.cue$/i.test(_cuePath)) { _reveal(_cuePath); return; }
+                  // 与库原生界面一致：整轨 + CUE 定位到 CUE；每轨各有音频文件的分轨，定位到该轨自己的文件
+                  var _clean = function(r) { return (r && r.success !== false && r.result) ? String(r.result).replace(/^file:\/{1,3}/i, '').trim() : ''; };
+                  invoke('library.query', { query: '%path% IS "' + _cuePath.replace(/"/g, '""') + '"', limit: 2000 }).then(function(qr) {
+                    var rows = (qr && (qr.tracks || qr.items)) || [];
+                    var keys = rows.map(function(r) { var h = libRowToHandle(r); return h && h.subsong > 0 ? h.path + '|subsong:' + h.subsong : ''; }).filter(Boolean);
+                    if (keys.indexOf(_full) < 0) keys.push(_full);
+                    return invoke('titleformat.evalBatch', { paths: keys, pattern: '%__referenced_file%' }).then(function(res) {
+                      var rs = (res && res.results) || [];
+                      var mine = '', seen = {};
+                      keys.forEach(function(k, i) { var f = _clean(rs[i]); if (f && f !== '?') seen[f.toLowerCase()] = 1; if (k === _full) mine = f; });
+                      var many = Object.keys(seen).length > 1;
+                      _reveal(many && mine && mine !== '?' ? mine : _cuePath);
+                    });
+                  }).catch(function() { _reveal(_cuePath); });
+                  return;
+                }
+              }
               if (cmdId != null) {
                 if (opts.mode === 'selection') {
                   invoke('menu.runContextCommandById', { id: cmdId, mode: 'selection' })
@@ -1126,7 +1104,7 @@
                 closeCtxMenu();
               }
             };
-          })(it.commandId, opts);
+          })(it.commandId, opts, label);
         }
         ul.appendChild(li);
       });
@@ -1648,6 +1626,7 @@
               if (self._plSelected[ri]) r.classList.add('selected');
             });
           }
+          self._syncHostSelection();
         });
         this._initPlColumnResize();
         this._plInitDragReorder(plContainer);
@@ -1691,8 +1670,10 @@
               this._plDeleteJumpGuard = Date.now() + 1200;
               await invoke('playlist.setActive', { playlist: defIdx }).catch(function() {});
               toast('已删除，切换至默认清单', 'success');
+            } else {
+              toast('已删除', 'success');
             }
-          } catch (e) {  }
+          } catch (e) { toast('已删除', 'success'); }
           this.refreshPlList();
           this.refreshPl();
         }
@@ -1851,6 +1832,14 @@
         if (dd) dd.remove();
         var b = $('#btnPlSort');
         if (b) b.classList.remove('active');
+      });
+      $('#btnQueueSaveAs')?.addEventListener('click', async () => {
+        try {
+          const q = await invoke('queue.get');
+          const hs = ((q && q.items) || []).map(it => libRowToHandle({ absolutePath: it.absolutePath || it.path, subsong: it.subsong })).filter(Boolean);
+          if (!hs.length) { toast('队列为空', 'info'); return; }
+          this._sendHandlesToNewPlaylist(hs);
+        } catch (e) { toast('操作失败', 'error'); }
       });
       $('#btnClearQueue')?.addEventListener('click', async () => {
         await invoke('queue.clear'); this.refreshQueue(); toast('已清空', 'info');
@@ -5981,7 +5970,7 @@
       var mode = localStorage.getItem('fb2k_start_view') || 'nowplaying';
       var id = mode;
       if (mode === 'last') id = localStorage.getItem('fb2k_last_view') || 'nowplaying';
-      if (['nowplaying', 'library', 'playlist', 'queue', 'search', 'intro'].indexOf(id) < 0) id = 'nowplaying';
+      if (['nowplaying', 'library', 'playlist', 'queue', 'search', 'intro', 'about', 'settings'].indexOf(id) < 0) id = 'nowplaying';
       try {
         if (id !== 'nowplaying') this._activateView(id);
       } finally {
@@ -5990,7 +5979,7 @@
     },
     _activateView(id) {
       this._currentView = id;
-      if (['nowplaying', 'library', 'playlist', 'queue', 'search', 'intro'].indexOf(id) >= 0) {
+      if (['nowplaying', 'library', 'playlist', 'queue', 'search', 'intro', 'about', 'settings'].indexOf(id) >= 0) {
         try { localStorage.setItem('fb2k_last_view', id); } catch (e) {}
         try {
           if ((localStorage.getItem('fb2k_start_view') || 'nowplaying') === 'last') window.localStorage.setItem('fp_start_eff', id);
@@ -6290,11 +6279,8 @@
           row.addEventListener('dblclick', async function(e) {
             e.stopPropagation();
             try {
-              var ir = await invoke('queue.insertNext', { paths: [row.dataset.entry], position: 0 });
-              if (ir && ir.success === false) throw new Error('insert');
-              await invoke('queue.playNow', { index: 0 });
+              await self._replaceAndPlay('曲目', tr.title || '', [h]);
             } catch (err) { toast('播放失败', 'error'); }
-            self.refreshQueue().catch(function() {});
           });
           frag.appendChild(row);
         });
@@ -8907,6 +8893,7 @@
         }
         if (!(await fpConfirm(Tf('删除列表「{0}」？', tName)))) { if (done) cb(false); return; }
         await invoke('playlist.remove', { playlist: plIndex });
+        toast('已删除', 'success');
         if (done) cb(true);
         if (String(this.curPl) === String(plIndex)) {
           let remain = list.find(p => String(p.index) !== String(plIndex) && !this._isBufferPlName(p.name) && this._isDefaultPlName(p.name));
@@ -9183,14 +9170,7 @@
             const year = firstTrack && firstTrack.date ? firstTrack.date.substr(0, 4) : '';
             const durTotal = g.tracks.reduce((s, i) => s + (plFiltered[i].duration || 0), 0);
             const firstPath = plFiltered[g.tracks[0]] ? (plFiltered[g.tracks[0]].absolutePath || plFiltered[g.tracks[0]].path) : '';
-            var _grpPlaying = false;
-            if (this._plAutoExpand && curPlayKey) {
-              for (var _gi = 0; _gi < g.tracks.length; _gi++) {
-                var _gt = plFiltered[g.tracks[_gi]];
-                if (_gt && curPlayKey === this._plTrackPlayKey(_gt)) { _grpPlaying = true; break; }
-              }
-            }
-            const isCollapsed = (this._plCollapsed && this._plCollapsed.has(albumKey)) && !_grpPlaying;
+            const isCollapsed = !!(this._plCollapsed && this._plCollapsed.has(albumKey));
 
             this._plLayout.push({
               type: 'group', top: y, height: 60,
@@ -9777,14 +9757,7 @@
         albumKeys.forEach(function(albumKey) {
           var g = groups[albumKey];
           var ft = items[g.tracks[0]];
-          var grpPlaying = false;
-          if (self._plAutoExpand && curPlayKey) {
-            for (var gi = 0; gi < g.tracks.length; gi++) {
-              var gt = items[g.tracks[gi]];
-              if (gt && curPlayKey === self._plTrackPlayKey(gt)) { grpPlaying = true; break; }
-            }
-          }
-          var isCollapsed = !!(self._plCollapsed && self._plCollapsed.has(albumKey)) && !grpPlaying;
+          var isCollapsed = !!(self._plCollapsed && self._plCollapsed.has(albumKey));
           self._plLayout.push({
             type: 'group', top: y, height: 60,
             album: albumKey, albumName: g.album, artist: g.artist, artistRaw: g.artistRaw,
@@ -10551,6 +10524,19 @@
       }
       this._plLastIdx = idx;
       this._syncPlSelectionClasses();
+      this._syncHostSelection();
+    },
+    // 把主题里的选中同步给 foobar2000：它自己的 Alt+Enter（属性）等命令只认 foobar 那边的选中，
+    // 不同步的话 Ctrl+A 全选之后按 Alt+Enter，出来的只是正在播放的那一首
+    _syncHostSelection: function() {
+      var self = this;
+      if (this._hostSelTimer) clearTimeout(this._hostSelTimer);
+      this._hostSelTimer = setTimeout(function() {
+        self._hostSelTimer = null;
+        var idxs = Object.keys(self._plSelected || {}).map(Number).filter(function(n) { return !isNaN(n); });
+        if (!idxs.length) return;
+        invoke('playlist.setSelection', { playlist: self.curPl, indices: idxs, clearOthers: true }).catch(function() {});
+      }, 150);
     },
     _syncPlSelectionClasses: function() {
       var sc = this._plScrollContent;
@@ -12424,6 +12410,7 @@
         loaded: false,
         el: el,
         absPath: data.absPath,
+        subsong: parseInt(data.subsong, 10) || 0,
         origTrackCnt: data.trackCnt || 0
       };
       this._treeItems.push(item);
@@ -12506,7 +12493,7 @@
           e.stopPropagation();
           if (!fPath) return;
           // 与双击目录一致：清空当前列表、放入这首并播放
-          var _h = libRowToHandle({ absolutePath: fPath });
+          var _h = libRowToHandle({ absolutePath: fPath, subsong: data.subsong });
           if (_h && _h.path) self._replaceAndPlay('曲目', data.label || '', [_h]);
           else fb.invoke('playback.playPath', { path: fPath }).catch(() => {});
         });
@@ -12655,7 +12642,8 @@
               isRoot: false,
               isDir: false,
               trackCnt: 0,
-              absPath: f.absolutePath || f.path || ''
+              absPath: f.absolutePath || f.path || '',
+              subsong: f.subsong
             });
             el.parentNode.insertBefore(child, anchor);
           }
@@ -13650,85 +13638,36 @@
           try { await this.refreshPl(); } catch (eR) {}
         }
         if (got >= expected) return;
-        // 加不进去的多半是信息没读出来（也可能是以前被误记为“读过”）：对它们执行“属性”读取，读完再补加，直到不再有进展
-        var note = null;
-        try {
-          var missNow = miss.filter(function(h) { return !h.alt; });
-          if (!missNow.length) missNow = miss;
-          missNow.forEach(function(h) { _noTitleKeys.delete(h.path + '|' + (h.subsong || 0)); _noTitleKeys.delete(h.path + '|' + h.subsong); });
-          _saveNoTitleKeys();
-          var sleep = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
-          var m = await invoke('menu.getContextMenu', { mode: 'handles', handles: plainH(missNow).slice(0, 50) });
-          var it = _findMenuItem(m && m.items, /^(属性|Properties)(\.\.\.|…)?$/i);
-          if (it) {
-            note = toast(Tf('正在读取 {0} 首曲目的信息…', missNow.length), 'info', 300000);
-            var run = invoke('menu.runContextCommandById', { id: it.commandId, mode: 'handles', handles: plainH(missNow) }).catch(function() {});
-            await Promise.race([run, sleep(3000)]);
-            var left = missNow, lastChange = Date.now(), deadline = Date.now() + 10 * 60 * 1000;
-            while (left.length && Date.now() < deadline) {
-              await invoke('playlist.addHandles', { playlist: plIdx, handles: plainH(left) }).catch(function() {});
-              var tr2 = await invoke('playlist.getTracks', { playlist: plIdx, start: 0, count: 99999 });
-              var have2 = new Set(((tr2 && tr2.tracks) || []).map(function(x) { var h = libRowToHandle(x) || {}; return norm(h.path, h.subsong); }));
-              var left2 = left.filter(function(h) { return !have2.has(norm(h.path, h.subsong)); });
-              if (note) note.textContent = left2.length ? Tf('正在读取信息，还剩 {0} 首（读完后请点属性窗口的 OK）…', left2.length) : '';
-              if (left2.length < left.length) lastChange = Date.now();
-              else if (Date.now() - lastChange > 45000) { left = left2; break; }
-              left = left2;
-              if (left.length) await sleep(3000);
-            }
-            var r4 = await invoke('playlist.getTrackCount', { playlist: plIdx });
-            got = (r4 && r4.count) || got;
-            try { await this.refreshPl(); await this.refreshPlList(); } catch (eR2) {}
-          }
-        } catch (eH) {
-        } finally {
-          if (note && note.remove) note.remove();
-        }
-        if (got >= expected) return;
-        toast(Tf('只加入了 {0} / {1} 首。可能是 CUE 文件有问题（如引用的音频文件找不到），或曲目信息还没读取（可在库里右键选“属性”读取）', got, expected), 'warning', 10000);
+        // 没加进去的曲目：把路径放进剪贴板，用户按 Ctrl+V 即可粘贴出来查看
+        var tr2 = await invoke('playlist.getTracks', { playlist: plIdx, start: 0, count: 99999 });
+        var have2 = new Set(((tr2 && tr2.tracks) || []).map(function(x) { var h = libRowToHandle(x) || {}; return norm(h.path, h.subsong); }));
+        var failed = handlesArr.filter(function(h) { return !have2.has(norm(h.path, h.subsong)); })
+          .map(function(h) { return h.subsong > 0 ? h.path + '|subsong:' + h.subsong : h.path; });
+        var copied = failed.length ? await this._copyToClipboard(failed.join('\r\n')) : false;
+        toast(Tf(copied ? '只加入了 {0} / {1} 首。没加入的 {2} 首，路径已复制到剪贴板，按 Ctrl+V 可粘贴查看。可能的原因：CUE 文件有问题（如引用的音频文件找不到）；或曲目信息还没读取。' : '只加入了 {0} / {1} 首。可能的原因：CUE 文件有问题（如引用的音频文件找不到）；或曲目信息还没读取（可在库里右键选“属性”读取）。', got, expected, failed.length), 'warning', 10000);
       } catch (e) {}
     },
-    // 发送之后的兜底：播放列表里仍有“标题为空、时长为 0”的曲目（信息没读出来，列表里显示成文件名、0 kbps），
-    // 就对它们执行“属性”读取（同发送前读取），读完刷新列表，同专辑的曲目就会合并成一组。
-    async _readUnreadInPlaylist(plIdx) {
-      var note = null;
-      try {
-        var keyOf = function(x) { var h = libRowToHandle(x); return h ? h.path + '|' + h.subsong : ''; };
-        var getTracks = async function() { var r = await invoke('playlist.getTracks', { playlist: plIdx, start: 0, count: 99999 }); return (r && r.tracks) || []; };
-        var isU = function(x) {
-          if (_noTitleKeys.has(keyOf(x))) return false;
-          if (/\.cue(\||$)/i.test(String(x.absolutePath || x.path || ''))) return !String(x.title || '').trim();
-          return !(parseFloat(x.duration) > 0);
+    _copyToClipboard(text) {
+      return new Promise(function(resolve) {
+        var fallback = function() {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(ta); ta.select();
+            var ok = document.execCommand('copy');
+            ta.remove(); resolve(!!ok);
+          } catch (e) { resolve(false); }
         };
-        var tracks = await getTracks();
-        var unread = tracks.filter(isU);
-        if (!unread.length) return;
-        note = toast(Tf('正在读取 {0} 首曲目的信息…', unread.length), 'info', 300000);
-        var handles = unread.map(libRowToHandle).filter(function(h) { return h && h.path; });
-        var m = await invoke('menu.getContextMenu', { mode: 'handles', handles: handles.slice(0, 50) });
-        var it = _findMenuItem(m && m.items, /^(属性|Properties)(\.\.\.|…)?$/i);
-        if (!it) return;
-        var sleep = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
-        var run = invoke('menu.runContextCommandById', { id: it.commandId, mode: 'handles', handles: handles }).catch(function() {});
-        await Promise.race([run, sleep(3000)]);
-        var best = unread.length, lastChange = Date.now(), deadline = Date.now() + 10 * 60 * 1000;
-        while (Date.now() < deadline) {
-          await sleep(3000);
-          tracks = await getTracks();
-          unread = tracks.filter(isU);
-          if (note) note.textContent = unread.length ? Tf('正在读取信息，还剩 {0} 首（读完后请点属性窗口的 OK）…', unread.length) : '';
-          if (!unread.length) break;
-          if (unread.length < best) { best = unread.length; lastChange = Date.now(); }
-          else if (Date.now() - lastChange > 45000) break;
-        }
-        unread.forEach(function(x) { _noTitleKeys.add(keyOf(x)); });
-        _saveNoTitleKeys();
-        await this.refreshPlList();
-        await this.refreshPl();
-      } catch (e) {
-      } finally {
-        if (note && note.remove) note.remove();
-      }
+        try { navigator.clipboard.writeText(text).then(function() { resolve(true); }, fallback); } catch (e) { fallback(); }
+      });
+    },
+    // 发送之后的提示：播放列表里有标签信息还没读取的曲目（时长为 0）时，告诉用户怎么读取
+    async _hintIfUnread(plIdx) {
+      try {
+        var r = await invoke('playlist.getTracks', { playlist: plIdx, start: 0, count: 99999 });
+        var n = ((r && r.tracks) || []).filter(isUnreadRow).length;
+        if (n > 0) toast(Tf('有 {0} 首曲目的标签信息还没读取（时长为 0）。在播放列表里按 Ctrl+A 全选，再按 Alt+Enter 即可读取', n), 'warning', 10000);
+      } catch (e) {}
     },
     async _replaceAndPlay(label, value, handles) {
       try {
@@ -13758,7 +13697,7 @@
         await new Promise(res => setTimeout(res, 300));
         await invoke('playlist.playTrack', { playlist: idx, index: 0 }).catch(() => {});
         this._warnIfShort(idx, handles);
-        this._readUnreadInPlaylist(idx);
+        this._hintIfUnread(idx);
         toast(Tf('{0}: {1} 已加载并开始播放', label, value), 'success');
       } catch (e) {
         toast('操作失败', 'error');
@@ -15434,7 +15373,7 @@
       mask.addEventListener('keydown', function(e) { e.stopPropagation(); if (e.key === 'Escape') close(); });
       ok.focus();
     },
-    // 读取整个媒体库（当前过滤范围内）里还没读过标签的曲目：走与“发送前自动读取”相同的流程
+    // 库检查：列出媒体库（当前过滤范围内）里标签信息还没读取的 CUE 和音频文件，不做读取
     async _libReadAllTags() {
       if (this._libReadingTags) return;
       this._libReadingTags = true;
@@ -15442,8 +15381,7 @@
         var q = '%path% PRESENT';
         var aq = this._getActiveLibQuery();
         if (aq) q = '(' + q + ') AND ' + aq;
-        await this._queryAllHandles(q);
-        // 读完后重新查一遍，把仍然读不出来的列出来：CUE 分轨看标题，普通文件看时长
+        // 查出还没读取标签的：CUE 分轨看标题，普通文件看时长
         var rows = await invoke('library.query', { query: q, limit: 500000 }).then(function(r) { return (r && (r.tracks || r.items)) || []; });
         var cueMap = {}, cueCnt = 0, bad = [];
         cueDedupeRows(rows).forEach(function(r) {
@@ -15458,14 +15396,16 @@
         if (!cueCnt && !bad.length) { toast('媒体库检查完毕，未发现问题', 'success'); this._libReadingTags = false; return; }
         var lines = [];
         if (cueCnt) {
-          lines.push(Tf('【{0} 个 CUE 需要留意】有曲目读不出来，请检查 CUE 内容和它引用的音频文件（也可能是 CUE 里本来就没写标题）', cueCnt));
+          lines.push(Tf('【{0} 个 CUE 需要留意】有曲目的标签信息还没读取，或 CUE 本身有问题（引用的音频找不到、没写标题）', cueCnt));
           Object.keys(cueMap).sort().forEach(function(k) { lines.push(k + '  (' + cueMap[k] + ')'); });
         }
         if (bad.length) {
           if (lines.length) lines.push('');
-          lines.push(Tf('【{0} 个音频文件需要留意】读不出信息，可能已损坏或格式不受支持', bad.length));
+          lines.push(Tf('【{0} 个音频文件需要留意】标签信息还没读取（也可能文件已损坏）', bad.length));
           bad.sort().forEach(function(k) { lines.push(k); });
         }
+        lines.push('');
+        lines.push(T('提示：先在库里对要检查的范围（整个库、选定的节点或过滤范围）右键选“属性”读取标签信息，读完再点一次“库检查”。仍然列出的，多半是文件本身有问题'));
         this._showReadReport(lines.join('\n'));
       } catch (ex) { toast('操作失败', 'error'); }
       this._libReadingTags = false;
@@ -15500,6 +15440,11 @@
       } else if (treeItem) {
         const nodeId = treeItem.dataset && treeItem.dataset.nodeId;
         const dirNode = nodeId ? this._treeItems.find(t => t.nodeId === nodeId) : null;
+        if (dirNode && !dirNode.isDir) {         // 文件夹视图里的单个曲目（含 CUE 分轨）：只对这一首操作
+          const fh = libRowToHandle({ absolutePath: dirNode.absPath, subsong: dirNode.subsong });
+          if (fh && fh.path) showCtxMenu(e, { mode: 'handles', handles: [fh], selfItems: this._buildSelfPlaylistItemsForHandles([fh], '媒体库') });
+          return;
+        }
         const p = (dirNode && dirNode.absPath) || '';
 
         if (p) {
@@ -15618,7 +15563,7 @@
       // 带排序查不到时，去掉排序再查一次；过滤整轨 / CUE 重复把结果全部过滤光时，退回未过滤的结果（总比什么都不播好）
       if (!sort) sort = '%path_sort%';   // 没指定排序时按路径排，与库里文件夹的排列顺序一致
       return run(true).then(function(rows) { return rows.length || !sort ? rows : run(false); }).then(function(rows) {
-        return ensureInfoRead(rows, function() { return run(true); });
+        return rows;
       }).then(function(rows) {
         var cleaned = cleanAddHandles(rows);
         if (!cleaned.length && rows.length) cleaned = rows.map(libRowToHandle).filter(function(h) { return h && h.path; });
@@ -15648,14 +15593,23 @@
       var audioRe = /\.(mp3|flac|wav|ape|m4a|m4b|m4p|aac|ogg|oga|opus|wma|wv|aif|aiff|tta|tak|mpc|dsf|dff|mp4|cue|iso)$/i;
       var filePaths = [];
       var dirPaths = [];
+      var subHandles = [];
       paths.forEach(function(p) {
         p = String(p || '').replace(/^file:\/{1,3}/i, '').trim();
         if (!p) return;
+        if (/\|subsong:\d*$/i.test(p)) { var sh = libRowToHandle({ absolutePath: p }); if (sh && sh.path) subHandles.push(sh); return; }   // 带分轨号的路径按曲目处理，不当成文件夹
         if (audioRe.test(p)) filePaths.push(p);
         else dirPaths.push(p);
       });
       var total = 0;
       var chain = Promise.resolve();
+      if (subHandles.length) {
+        chain = chain.then(function() {
+          return invoke('playlist.addHandles', { handles: plainH(subHandles), playlist: pl }).then(function(r) {
+            total += (r && r.added != null ? r.added : subHandles.length);
+          }).catch(function() {});
+        });
+      }
       if (filePaths.length) {
         chain = chain.then(function() {
           return invoke('playlist.addPaths', { paths: filePaths, playlist: pl }).then(function(r) {
@@ -15795,9 +15749,9 @@
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return; }
         var p = replace ? invoke('playlist.clear').then(chk) : Promise.resolve();
         return p.then(function() { return invoke('playlist.addHandles', { handles: plainH(handles) }); }).then(chk).then(function() {
-          self._goToPlaylist();
+          self._goToPlaylist(!replace);   // 添加：留在媒体库，方便继续选；发送（替换）：转到播放列表
           toast(replace ? '已发送到当前播放列表' : '已添加到当前播放列表', 'success');
-          if (replace) { self._warnIfShort(self.curPl, handles); self._readUnreadInPlaylist(self.curPl); }
+          if (replace) { self._warnIfShort(self.curPl, handles); self._hintIfUnread(self.curPl); }
         });
       }).catch(function() { toast('添加到播放列表失败', 'error'); });
     },
@@ -15815,7 +15769,7 @@
         }).then(function() {
           self._goToPlaylist();
           toast('已创建新播放列表', 'success');
-          self._warnIfShort(self.curPl, handles); self._readUnreadInPlaylist(self.curPl);
+          self._warnIfShort(self.curPl, handles); self._hintIfUnread(self.curPl);
         });
       }).catch(function() { toast('添加到播放列表失败', 'error'); });
     },
@@ -15838,11 +15792,12 @@
         toast(Tf('已创建智能列表「{0}」', smartName), 'success');
       }).catch(function() {});
     },
-    _goToPlaylist() {
+    _goToPlaylist(stay) {
       var self = this;
       this.refreshPlList().then(function() {
         self.refreshPl();
       }).catch(function() {});
+      if (stay) return;
       const navBtn = document.querySelector('.nav-item[data-view="playlist"]');
       if (navBtn) navBtn.click();
     },

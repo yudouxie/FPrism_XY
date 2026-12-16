@@ -1,17 +1,31 @@
 Upgrade Log:
 
 
+FPrism_XY v1.73 (2026-12-16)
+修复文件夹视图里“整轨 + CUE”的单个分轨无法单独操作的问题；
+修复播放列表里 Ctrl+A 后按 Alt+Enter 只出现正在播放那首的属性的问题；
+修复右键“打开所在文件夹”对 CUE 分轨失败的问题；
+修复路径带分轨号时被当作文件夹添加的问题；
+修改播放列表的分组折叠：正在播放的分组也可以折叠，“全部折叠”不再保留正在播放的那一组；
+增加“库检查”按钮；
+增加提示：标签信息未读取到的，发送到列表后提示可以用 Ctrl+A 和 Alt+Enter 读取；
+增加提示：部分曲目加入失败时，把路径复制到剪贴板以备查看；
+增加删除播放列表后的“已删除”提示；
+增加播放队列页的“另存为列表”；
+“启动时显示：上次位置”现在也记录“关于”和“设置”；
+修改库里右键“添加到当前播放列表”：添加后视图留在库里，不切换到播放列表；
+修改列表视图展开单曲的双击方式；
+修改提示条的样式；
+调整经典布局里等级徽章的位置。
+
 FPrism_XY v1.72 (2026-12-14)
 修复库里曲目的标签还没读出来（只有文件名）时，文件夹视图、展开、发送到列表的曲目顺序错乱的问题：缺曲号的曲目按“目录 → 文件名开头的数字 → 文件名”排序（多个目录一起发送时也各自排好）；
 修复媒体库里 APE / WAV + CUE 的分轨信息还没读出来（标题、曲号为空）时，发送到列表只得到一整条整轨、分轨被误当成重复丢掉的问题；
-增加发送前自动读取：目录里有信息还没被 foobar2000 读取的 CUE 分轨或普通文件时，发送前先替它们执行“属性”读取（最多等 60 秒），读完再加入列表，不用手动先点属性；发送后播放列表里仍有信息没读出来的曲目（显示成文件名、0 kbps、0:00）时，会再对它们读取一次并刷新列表，同专辑的曲目合并成一组；
 增加文件夹视图搜索时的“全部展开 / 全部折叠”按钮；命中的目录很多（已折叠）时在旁边提示“命中 N 个目录，已折叠”；
 修改媒体库文件夹视图的搜索：命中的目录不多时（如按曲名搜）自动一路展开到最后一层，直接看到曲目；命中很多时仍只展开前两层；
 修复简介页里部分艺术家的简介文字中出现“\n”字样、没有换行的问题；
-增强发送到列表后的补救：数量对不上（例如双击节点一首也没加进去）时，自动对缺的曲目读取一次信息并补加，不用再手动右键“属性”；
 增加提示：发送到列表后，如果实际加入的曲目比应有的少（常见于 CUE 分轨的信息还没被 foobar2000 读取），会弹出提示，提示可能是 CUE 文件有问题或信息还没读取；
 修复同一张唱片在库里既有外部 .cue 的分轨、又有音频文件内嵌 CUE 的分轨（同一批曲目出现两份）时，发送到列表数量对不上的问题：只保留 .cue 那一份（.cue 那份加不进去时，用内嵌的那份补上）；
-媒体库工具栏新增“读取标签”按钮：一键读取库里还没读过标签的曲目（遵循当前过滤条件），读完后不用再逐个目录右键属性；仍然读不出来的 CUE（可能引用的音频找不到、文件名乱码或没写标题）和音频文件（可能损坏）会列在“媒体库检查报告”窗口里，可一键复制清单；
 修改库里双击 / 右键发送目录时的曲目顺序：未指定排序时按路径排，与库里文件夹的排列顺序一致；
 修改媒体库文件夹视图里双击单个曲目的行为：与双击目录一致，清空当前播放列表、放入这首并播放（原先是直接追加到当前列表末尾播放）；
 修改标题栏正在播放曲目的悬停提示：改为完整文件路径（含文件名；CUE 分轨注明分轨号）；
@@ -97,18 +111,33 @@ FPrism_XY v1.23 (2026-12-08)
 增加适度的使用帮助说明。
 
 
+FPrism_XY v1.73 (2026-12-16)
+
+Fixed single tracks of a "whole file + CUE" album that could not be handled on their own in the folder view.
+Fixed Alt+Enter (Properties) after Ctrl+A in the playlist showing only the playing track.
+Fixed right-click "Open containing folder" failing on CUE tracks.
+Fixed paths carrying a track number being treated as folders when added.
+Changed playlist group folding: the playing group can now be collapsed too, and "Collapse all" no longer leaves it open.
+Added a "Library check" button.
+Added a notice: when tag info has not been read, after sending to a playlist the theme says Ctrl+A then Alt+Enter will read it.
+Added a notice: when only some tracks are added, the paths of the missing ones are copied to the clipboard for review.
+Added a "Deleted" notification after deleting a playlist.
+Added "Save as playlist" on the queue page.
+"Start on last page" now also remembers About and Settings.
+Changed the library right-click "Add to current playlist": the view stays in the library instead of switching to the playlist.
+Changed double-click behaviour for tracks expanded in the list view.
+Changed the style of the notification strip.
+Adjusted the position of the quality badge in the classic layout.
+
 FPrism_XY v1.72 (2026-12-14)
 
 Fixed tracks appearing out of order in the folder view, list expansion and "send to playlist" when the library has not yet read their tags (file names only): when some tracks lack a track number they are now ordered by folder, then by the number at the start of the file name, then by file name (also when several folders are sent together).
 Fixed APE / WAV + CUE albums whose track info has not been read yet (empty title and track number) arriving in the playlist as a single whole-file entry because the CUE tracks were wrongly dropped as duplicates.
-Added automatic info reading before sending: when a folder contains CUE tracks or plain files whose info foobar2000 has not read yet, the theme first runs "Properties" on them (waiting up to 60 seconds) and then adds them to the playlist, so you no longer have to open Properties by hand; if tracks in the playlist still lack info after sending (shown as file names, 0 kbps, 0:00), they are read once more and the list is refreshed so tracks of the same album merge into one group.
 Added "Expand all" / "Collapse all" buttons to the library folder-view search, plus a "N folders matched, collapsed" note when there are many matches.
 Changed the search in the library folder view: when only a few folders match (for example a search by track title) they are now expanded all the way down so the tracks are visible at once; with many matches only the first two levels are expanded as before.
 Fixed the Biography page showing a literal "\n" instead of a line break in some artists' texts.
-Improved the recovery after sending: when the count falls short (for example a double-clicked node adds no tracks at all), the missing tracks are now read once automatically and added again, so there is no need to right-click Properties by hand.
 Added a warning when fewer tracks than expected end up in the playlist after sending (typically CUE tracks whose info foobar2000 has not read yet); it suggests right-clicking them in the library and choosing Properties to read the info first.
 Fixed the track count not matching when sending albums that appear in the library twice, once as tracks of an external .cue and once as tracks of the audio file's embedded CUE: only the .cue copy is kept now (if it cannot be added, the embedded copy is used instead).
-Added an "Read tags" button to the library toolbar: reads the tags of every library track that has not been read yet (respecting the current filter) in one go; CUE files and audio files that still cannot be read (missing or misnamed audio, no titles, damaged files) are listed in a "Library check report" window with a Copy button.
 Changed sending a folder, album, artist or genre (double-click / right-click) to use the library's folder order (sorted by path) when no other sort is specified.
 Changed double-clicking a single track in the library's folder view to match double-clicking a folder: it clears the current playlist, puts that track in and plays it (previously it was appended to the end of the current playlist).
 Changed the hover tip of the now-playing track in the title bar to show the full file path including the file name (CUE tracks also show the track number).

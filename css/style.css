@@ -4220,32 +4220,52 @@ body.pip-video #videoPlayer {
 
 #toastContainer {
   position: fixed;
-  top: 8px;
+  top: 0;
+  left: 12px;
   right: 140px;
+  height: 32px;
   z-index: 10002;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  justify-content: flex-end;
+  align-items: stretch;
+  overflow: hidden;
+  pointer-events: none;
 }
 .toast {
-  background: var(--bg-card);
-  border: 1px solid var(--bg-hover);
-  border-radius: var(--radius-sm);
-  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 14px;
   font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-primary);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-  animation: toastIn 0.3s ease;
-  max-width: 320px;
+  background: var(--bg-card);
+  animation: toastIn 0.3s ease-out;
 }
-.toast.toast-success { border-left: 3px solid #4caf50; }
-.toast.toast-error { border-left: 3px solid var(--accent-primary); }
-.toast.toast-warning { border-left: 3px solid #ff9800; }
-.toast.toast-info { border-left: 3px solid #2196f3; }
+.toast::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2196f3;
+}
+.toast.toast-success::before { background: #4caf50; }
+.toast.toast-error::before { background: var(--accent-primary); }
+.toast.toast-warning::before { background: #ff9800; }
+.toast.toast-leave { animation: toastOut 0.4s ease-in forwards; }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toastOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-60vw); }
 }
 
 
@@ -4296,7 +4316,9 @@ html[data-start-view="library"] #view-library,
 html[data-start-view="playlist"] #view-playlist,
 html[data-start-view="queue"] #view-queue,
 html[data-start-view="search"] #view-search,
-html[data-start-view="intro"] #view-intro { display: flex; flex-direction: column; }
+html[data-start-view="intro"] #view-intro,
+html[data-start-view="about"] #view-about,
+html[data-start-view="settings"] #view-settings { display: flex; flex-direction: column; }
 
 /* 媒体库头部：第一行 标题/过滤/搜索 与 目录·艺术家·流派·定位按钮 同一行对齐；专辑总数独占一行；下方列表与头部左右边缘对齐 */
 #view-library .view-header { flex-wrap: wrap; row-gap: 6px; align-items: center; }
@@ -4505,3 +4527,5 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .lib-search-bar { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px; white-space: nowrap; }
 .lib-search-bar .tool-btn { height: 24px; padding: 0 10px; font-size: 12px; }
 .lib-search-bar-info { font-size: 12px; color: var(--text-muted); }
+
+#view-queue .view-header #btnQueueSaveAs { margin-left: auto; }

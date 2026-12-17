@@ -2304,6 +2304,15 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   flex-shrink: 0;
   box-sizing: border-box;
 }
+.lib-path-opt {
+  display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; box-sizing: border-box;
+  background: var(--bg-card); border: 1px solid var(--accent-glow); border-radius: var(--radius-sm);
+  font-size: 13px; line-height: 28px; color: var(--text-secondary);
+  cursor: pointer; white-space: nowrap; flex-shrink: 0; user-select: none; transition: var(--transition);
+}
+.lib-path-opt input { margin: 0; cursor: pointer; accent-color: var(--accent-primary); }
+.lib-path-opt:hover { border-color: var(--accent-primary); color: var(--text-primary); }
+.lib-path-opt:has(input:checked) { border-color: var(--accent-primary); color: var(--accent-primary); }
 .lib-filter-btn:hover { border-color: var(--accent-primary); color: var(--text-primary); }
 .lib-filter-btn.active { border-color: var(--accent-primary); color: var(--accent-primary); }
 .lib-filter-icon { font-size: 12px; opacity: 0.7; }

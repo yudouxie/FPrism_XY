@@ -6049,6 +6049,14 @@
         if (chk) chk.checked = !on;
         this._setSidebarAutoHide(!on);
       });
+      var chkPath = $('#chkLibPath');
+      if (chkPath) {
+        chkPath.checked = this._libPathOn();
+        chkPath.addEventListener('change', () => {
+          localStorage.setItem('fb2k_lib_search_path', chkPath.checked ? 'true' : 'false');
+          if (this._libSearchQuery) this._applyLibSearch();     // 正在搜索时，按新范围重搜
+        });
+      }
       $$('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           $$('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -6293,11 +6301,12 @@
       }
     },
     // 库搜索的查询：只按标题 / 艺术家 / 专辑匹配（含 %字段% 时按用户写的查询）
-    _libQueryFromRaw(q) {
+    _libQueryFromRaw(q, withPath) {
       if (/%[a-zA-Z0-9_]+%/.test(q)) return String(q).trim();
       var safeQ = String(q).replace(/"/g, '""');
-      return '%title% HAS "' + safeQ + '" OR %artist% HAS "' + safeQ + '" OR %album% HAS "' + safeQ + '"';
+      return '%title% HAS "' + safeQ + '" OR %artist% HAS "' + safeQ + '" OR %album% HAS "' + safeQ + '"' + (withPath ? ' OR %path% HAS "' + safeQ + '"' : '');
     },
+    _libPathOn() { return localStorage.getItem('fb2k_lib_search_path') !== 'false'; },   // 文件夹视图的搜索范围是否包括路径（默认包括）
     // 专辑 / 艺术家 / 流派列表：按同一条查询的结果过滤，与“目录”视图、点条目加入列表的结果一致
     async _applyListSearch(rawQ) {
       var ct = $('#libraryContainer');
@@ -6370,7 +6379,7 @@
       var ct = $('#libraryContainer');
       if (!ct || !q) return;
       try {
-        var query = this._libQueryFromRaw(q);
+        var query = this._libQueryFromRaw(q, this._libPathOn());
         this._searchQueryStr = query;
         var r = await invoke('library.query', { query: query, limit: 500000 });
         if (this._searchQueryStr !== query) return;      // 期间又输入了新的搜索，这次结果作废
@@ -6391,6 +6400,7 @@
           }
           if (p.indexOf('/') !== -1) p = p.split('/').join('\\');
           while (p.length > 3 && p.charCodeAt(p.length - 1) === 92) p = p.substring(0, p.length - 1);
+          p = p.toLowerCase();                          // Windows 路径不分大小写：库里存的和目录列表给的大小写不一致时，也能对上
 
           pathSet.add(p);
           var a = (t && t.album) || '';
@@ -6457,7 +6467,7 @@
       treeItems.forEach(function(el) {
         var node = nodeMap[el.dataset.nodeId];
         if (!node) return;
-        var absPath = self._normLibPath(node.absPath || '');
+        var absPath = self._normLibPath(node.absPath || '').toLowerCase();
         if (node.isDir) {
           if (dirSet.has(absPath)) {
             visibleSet.add(el);
@@ -6491,7 +6501,7 @@
           if (el.dataset.isDir !== '1') return;
           var node = nodeMap[el.dataset.nodeId];
           if (!node) return;
-          var cnt = self._searchDirCount[self._normLibPath(node.absPath || '')];
+          var cnt = self._searchDirCount[self._normLibPath(node.absPath || '').toLowerCase()];
           if (cnt != null) {
             var cntEl = el.querySelector('.tree-count');
             if (cntEl) cntEl.textContent = Tf('{0} 首', cnt);
@@ -12179,6 +12189,7 @@
     async refreshLib(tab) {
       const ct = $('#libraryContainer');
       if (!ct) return;
+      var _po = $('#libPathOpt'); if (_po) _po.style.display = tab === 'folder' ? '' : 'none';   // “路径”选项只在文件夹视图有意义
       var self = this;
       const now = Date.now();
       if (this._libLastTab === tab && this._libLastLoad && (now - this._libLastLoad < 1200)) {

@@ -3588,7 +3588,7 @@
       try { this._syncWinOpacityUI(); this._applyWindowOpacity(true); } catch (e) {}
     },
     // 窗口最小尺寸 = 基准 MIN_BASE_W×650 × 界面缩放比例（有窄体控件模式，所以基准宽度可以比以前窄）。
-    // 首次启动（装好主题后第一次）窗口不小于 1100×650 × 缩放，之后用户想拖多小由最小尺寸限制。
+    // 首次启动（装好主题后第一次）窗口不小于 1350×650 × 缩放，之后用户想拖多小由最小尺寸限制。
     // 切换界面缩放时，窗口按新旧比例的倍数等比缩放（保持当前长宽比），直到碰到最小尺寸或屏幕可用区域为止；
     // 用户自己拖动窗口大小不受影响。画中画期间、最大化时不处理窗口大小。
     // 窗口接口（setMinSize / getBounds / setBounds）用物理像素，页面布局用 CSS 像素，所以要乘系统显示缩放 k。
@@ -3630,9 +3630,9 @@
         var hasScreen = sw >= 800 && sh >= 500;
         if (hasScreen) { w = Math.min(w, sw); h = Math.min(h, sh); }
         App._winMinSize = { width: w, height: h };
-        // 首次启动：窗口不小于 1100×650（只做一次，做完记一个标记）
+        // 首次启动：窗口不小于 1350×650（只做一次，做完记一个标记）
         var firstRun = startup && localStorage.getItem('fb2k_first_run_size') !== 'done';
-        var fw = Math.round(1100 * pct / 100 * k), fh = Math.round(650 * pct / 100 * k);
+        var fw = Math.round(1350 * pct / 100 * k), fh = Math.round(650 * pct / 100 * k);
         if (hasScreen) { fw = Math.min(fw, sw); fh = Math.min(fh, sh); }
         return invoke('window.setMinSize', { width: w, height: h }).then(function () {
           if (App._winMax) { if (firstRun) localStorage.setItem('fb2k_first_run_size', 'done'); return null; }
@@ -6260,9 +6260,9 @@
       try {
         var ds = item.dataset, kind, query, sort;
         var esc = function(s) { return String(s || '').replace(/"/g, '\\"'); };
-        if (ds.genre != null) { kind = 'genre'; query = '%genre% IS "' + esc(ds.genre) + '"'; sort = '%album%|%discnumber%|%tracknumber%'; }
-        else if (ds.artist != null && ds.album == null) { kind = 'artist'; query = '%artist% IS "' + esc(ds.artist) + '"'; sort = '%album%|%discnumber%|%tracknumber%'; }
-        else { kind = 'album'; query = this._albumItemQuery(item); sort = '%discnumber%|%tracknumber%'; }
+        if (ds.genre != null) { kind = 'genre'; query = '%genre% IS "' + esc(ds.genre) + '"'; sort = '%album%|$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'; }
+        else if (ds.artist != null && ds.album == null) { kind = 'artist'; query = '%artist% IS "' + esc(ds.artist) + '"'; sort = '%album%|$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'; }
+        else { kind = 'album'; query = this._albumItemQuery(item); sort = '$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'; }
         var activeQ = this._getActiveLibQuery();
         if (activeQ) query = '(' + query + ') AND ' + activeQ;
         var r = await invoke('library.query', { query: query, sort: sort, limit: 500000 });
@@ -11457,6 +11457,24 @@
           try { this._updateDeleteBtnState(); } catch (e) {}
         }
 
+        // 播放列表搜索框里有关键词、而正在播放的曲目不在搜索结果里：先清除关键词、恢复完整列表，再定位
+        if (this._plSearchQuery && this.curTrack) {
+          var sq0 = String(this._plSearchQuery).toLowerCase(), ct0 = this.curTrack;
+          var p0 = ct0.path || ct0.absolutePath || '';
+          var fn0 = p0 ? String(p0).split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase() : '';
+          var hit0 = [ct0.title, ct0.artist, ct0.album].some(function(x) { return String(x || '').toLowerCase().indexOf(sq0) >= 0; }) || fn0.indexOf(sq0) >= 0;
+          if (!hit0) {
+            this._plSearchQuery = '';
+            this._plSearchMatches = {};
+            this._plSearchOrder = [];
+            this._plSearchCurrent = -1;
+            var plSI0 = $('#plSearch'); if (plSI0) plSI0.value = '';
+            var plSW0 = document.querySelector('.pl-search-wrap'); if (plSW0) plSW0.classList.remove('has-value');
+            for (var w0 = 0; w0 < 40 && this._plRefreshing; w0++) await new Promise(function(res) { setTimeout(res, 50); });
+            await this.refreshPl();
+            toast('当前曲目不在搜索结果中，已清除搜索条件并定位', 'info');
+          }
+        }
         if (this._plViewMode === 'albums') {
           this._highlightPlayingInPlGrid(this.curTrack, false, false);
         } else {
@@ -11481,8 +11499,55 @@
     },
     // 统一入口：媒体库页 → 定位库；其他页 → 切到播放列表并定位
     locatePlaying: function() { return this._onLocateClick(); },
-    _locateInLibrary: function() {
+    // 搜索条件 / “全部”里设的过滤条件正在筛选媒体库、而正在播放的曲目不在结果里 → 定位不到，需要先清除条件
+    _curTrackFilteredBy: function(tabName) {
+      var tr = this.curTrack, ct = $('#libraryContainer'), res = { search: false, filter: false };
+      if (!tr || !ct) return res;
+      var base = String(tr.absolutePath || tr.path || '').replace(/\|.*$/, '').replace(/^file:\/\/{1,3}/i, '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+      if (this._libFilter && this._libFilter.query && this._filterPathSet && base) {
+        if (this._filterPathSetLcSrc !== this._filterPathSet) {              // 过滤结果的路径转小写缓存一份，路径大小写不一致时也能对上
+          var lc = new Set(); this._filterPathSet.forEach(function(x) { lc.add(String(x).toLowerCase()); });
+          this._filterPathSetLc = lc; this._filterPathSetLcSrc = this._filterPathSet;
+        }
+        res.filter = !this._filterPathSetLc.has(base);
+      }
+      if (this._libSearchQuery) {
+        if (tabName === 'folder') {
+          if (this._searchPathSet && base) res.search = !this._searchPathSet.has(base);
+        } else {
+          this._highlightPlayingInLib(tabName);
+          var el = ct.querySelector('.lib-list-item.playing');
+          res.search = !!el && el.style.display === 'none';
+        }
+      }
+      return res;
+    },
+    _locateInLibrary: async function() {
       var self = this;
+      var tab0 = document.querySelector('.tab-btn.active'), tabName = tab0 ? tab0.dataset.tab : 'folder';
+      var out = this._curTrackFilteredBy(tabName);
+      if (out.search || out.filter) {
+        // 正在播放的曲目不在结果里：搜索词记进“最近三次”，清除搜索 / 过滤条件、恢复完整列表，再定位
+        if (out.search) {
+          var raw = String(this._libSearchRaw || '').trim();
+          if (raw) {
+            try {
+              var rq = JSON.parse(localStorage.getItem('fb2k_recent_lib_queries') || '[]'); rq = Array.isArray(rq) ? rq : [];
+              rq = rq.filter(function(x) { return x !== raw; }); rq.unshift(raw);
+              localStorage.setItem('fb2k_recent_lib_queries', JSON.stringify(rq.slice(0, 3)));
+            } catch (e) {}
+          }
+          var sb = $('#libSearch'); if (sb) sb.value = '';
+          this._libSearchQuery = ''; this._libSearchRaw = '';
+          this._toggleSearchClear();
+          this._applyLibSearch();
+        }
+        if (out.filter) this._applyLibFilter(this._libFilterPresets[0]);       // 第一项就是“全部”
+        var sleep = function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
+        await sleep(350);                                                 // 等完整列表重建
+        for (var wi = 0; wi < 40 && !($('#libraryContainer') && $('#libraryContainer').querySelector('.lib-tree-item, .lib-list-item')); wi++) await sleep(100);
+        toast(out.search ? '当前曲目不在搜索结果中，已清除搜索条件并定位' : '当前曲目不在过滤结果中，已清除过滤条件并定位', 'info');
+      }
       this._forceFollow = true;               // 临时放行所有跟随逻辑
       var found = true;
       try {
@@ -12599,13 +12664,14 @@
             });
             el.parentNode.insertBefore(child, anchor);
           }
-          fils.sort((a, b) => {
+          var _trkCmp = (a, b) => {
             const da = a.discNumber || 1, db = b.discNumber || 1;
             if (da !== db) return da - db;
             var na = rowTrackNo(a) || 9999, nb = rowTrackNo(b) || 9999;
             if (na !== nb) return na - nb;
             return String(a.absolutePath || a.path || '').localeCompare(String(b.absolutePath || b.path || ''), undefined, { numeric: true });
-          });
+          };
+          fils.sort(_trkCmp);
 
           // 每首一个文件、另配一个 CUE 的专辑：CUE 里的分轨与同目录下的单曲文件是同一首歌，只留单曲文件（与“发送到列表”一致）
           if (cueFilterOn()) {
@@ -12631,6 +12697,9 @@
               return !(_fb && (isNaN(_fs) || _fs <= 0) && _cueFilBase.has(_fb));
             });
           }
+
+          // 过滤 / 搜索会产生新数组（它在上面排序之前就复制出来了），这里按同一规则再排一次，保证显示顺序始终是 碟号 → 曲号
+          _filtFils = _filtFils.slice().sort(_trkCmp);
 
           for (const f of _filtFils) {
             let labelTitle = f.title || f.absolutePath?.split('\\').pop() || f.path?.split('/').pop() || '未知';
@@ -13625,7 +13694,7 @@
     // 曲目由主题自己剔除“同一文件另有 CUE 分轨”的整轨，不依赖 foo_cuefixer。当前列表是智能列表（锁定）时，改为新建一个普通列表。
     async _searchAndPlay(label, value, query) {
       let handles = [];
-      try { handles = await this._queryAllHandles(query, '%album%|%discnumber%|%tracknumber%'); } catch (e) {}
+      try { handles = await this._queryAllHandles(query, '%album%|$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'); } catch (e) {}
       return this._replaceAndPlay(label, value, handles);
     },
     // 清空当前播放列表（锁定则新建一个），放入 handles 并从第一首开始播放
@@ -13863,7 +13932,7 @@
         const result = await invoke('playlist.createAutoplaylist', {
           name: plName,
           query: query,
-          sort: '%album%|%discnumber%|%tracknumber%'
+          sort: '%album%|$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'
         });
         if (result && result.success) {
           this.curPl = result.index;
@@ -15713,7 +15782,7 @@
         const r = await invoke('playlist.createAutoplaylist', {
           name: smartName,
           query: query || '',
-          sort: '%album%|%discnumber%|%tracknumber%'
+          sort: '%album%|$num($if2(%discnumber%,0),3)|$num($if2(%tracknumber%,0),4)'
         });
         if (!(r && r.success && r.index != null)) throw new Error('create');
         this.curPl = r.index;

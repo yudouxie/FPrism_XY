@@ -19,7 +19,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=237">
+<link rel="stylesheet" href="css/style.css?v=244">
 
 
 <link rel="stylesheet" href="css/layouts/layout-classic.css?v=35">
@@ -390,15 +390,17 @@
       <div class="view-header">
         <h2 data-i18n="媒体库">媒体库</h2>
         <div class="lib-toolbar">
+        <div class="lib-tb-row">
           <button id="btnLibConfig" class="tool-btn lib-cfg-btn" data-tip="媒体库配置"><span class="svg-icon" data-icon="gear"></span><span class="btn-label">媒体库配置</span></button>
           <button id="btnLibReadTags" class="tool-btn lib-cfg-btn" data-tip="检查媒体库里标签信息还没读取的曲目，并列出需要留意的 CUE 或文件"><span class="svg-icon" data-icon="search"></span><span class="btn-label">库检查</span></button>
+        </div>
+        <div class="lib-tb-row">
           <button id="libFilterBtn" class="lib-filter-btn" title="按条件过滤媒体库">
             <span class="lib-filter-icon">◎</span>
             <span class="lib-filter-label">全部</span>
             <span class="lib-filter-arrow">▾</span>
           </button>
           <label id="libPathOpt" class="lib-path-opt" style="display:none;" data-tip="搜索范围包括路径" data-i18n-tip="搜索范围包括路径"><input type="checkbox" id="chkLibPath" checked><span data-i18n="路径">路径</span></label>
-          <div id="libSearchBar" class="lib-search-bar" style="display:none;"><span id="libSearchBarInfo" class="lib-search-bar-info"></span><button id="btnSearchExpandAll" class="tool-btn">全部展开</button><button id="btnSearchCollapseAll" class="tool-btn">全部折叠</button></div>
           <div class="lib-search-wrap">
             <input type="text" id="libSearch" class="lib-search" placeholder="曲库搜索..." autocomplete="off">
             <span id="libSearchClear" class="lib-search-clear" title="清空">×</span>
@@ -414,6 +416,8 @@
               <div class="lsh-item" data-query='%artist% IS "张学友" AND %album% HAS "1989"'><span class="lsh-desc">组合查询</span><span class="lsh-code">%artist% IS "张学友" AND %album% HAS "1989"</span></div>
             </div>
           </div>
+          <div id="libSearchBar" class="lib-search-bar" style="display:none;"><span id="libSearchBarInfo" class="lib-search-bar-info"></span><span class="lib-seg"><button id="btnSearchExpandAll" type="button" data-tip="全部展开" data-i18n-tip="全部展开" data-i18n="展">展</button><i></i><button id="btnSearchCollapseAll" type="button" data-tip="全部折叠" data-i18n-tip="全部折叠" data-i18n="叠">叠</button></span></div>
+        </div>
         </div>
         <div class="view-tabs">
           <div class="tabs-line">
@@ -935,7 +939,7 @@
 <script src="js/ui-scale.js?v=7"></script>
 <script src="js/icons.js?v=7"></script>
 
-<script src="js/i18n.js?v=123"></script>
+<script src="js/i18n.js?v=126"></script>
 <script src="js/i18n-ru.js?v=9"></script>
 <script src="js/i18n-de.js?v=8"></script>
 <script src="js/i18n-fr.js?v=7"></script>
@@ -947,7 +951,7 @@
 <script src="js/i18n-tr.js?v=1"></script>
 <script src="js/ncm-loader.js?v=1"></script>
 
-<script src="js/app.js?v=620"></script>
+<script src="js/app.js?v=631"></script>
 
 
 <script src="js/auto-lyrics.js?v=48"></script>

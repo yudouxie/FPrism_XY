@@ -2357,12 +2357,12 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   border-radius: var(--radius-sm);
   font-size: 13px;
   outline: none;
-  width: 80px;
-  transition: var(--transition), width 0.2s;
+  width: 200px;                       /* 定宽：聚焦、输入时都不变宽，工具栏不会跟着跳 */
+  transition: var(--transition);
   flex-shrink: 0;
   box-sizing: border-box;
 }
-.lib-search:focus { border-color: var(--accent-primary); width: 220px; }
+.lib-search:focus { border-color: var(--accent-primary); }
 .lib-search::placeholder { color: var(--text-muted); font-size: 12px; }
 .lib-search-wrap { position: relative; display: inline-block; }
 
@@ -4332,10 +4332,18 @@ html[data-start-view="intro"] #view-intro,
 html[data-start-view="about"] #view-about,
 html[data-start-view="settings"] #view-settings { display: flex; flex-direction: column; }
 
-/* 媒体库头部：第一行 标题/过滤/搜索 与 目录·艺术家·流派·定位按钮 同一行对齐；专辑总数独占一行；下方列表与头部左右边缘对齐 */
-#view-library .view-header { flex-wrap: wrap; row-gap: 6px; align-items: center; }
-#view-library .view-tabs { margin-top: 0; align-items: center; }
-#view-library #libAlbumCount { flex: 0 0 100%; margin: 0; text-align: right; }
+/* 媒体库头部用网格排：
+   第一行  标题（左）                 媒体库配置 / 库检查（右）
+   第二行  全部 / 路径 / 搜索 / 展|叠（左）   定位 + 专辑·艺术家·流派·文件夹（右）
+   第三行  专辑总数（右） */
+#view-library .view-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 8px; align-items: center; }
+#view-library .view-header h2 { grid-column: 1; grid-row: 1; margin: 0; height: 28px; line-height: 28px; }
+#view-library .lib-toolbar { display: contents; }
+#view-library .lib-tb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+#view-library .lib-tb-row:first-child { grid-column: 2; grid-row: 1; justify-self: end; }
+#view-library .lib-tb-row:last-child { grid-column: 1; grid-row: 2; justify-self: start; }
+#view-library .view-tabs { grid-column: 2; grid-row: 2; justify-self: end; margin-top: 0; align-items: center; }
+#view-library #libAlbumCount { grid-column: 1 / -1; grid-row: 3; margin: 0; text-align: right; }
 #libraryContainer .lib-tree-item { padding-right: 4px; }
 #libraryContainer .lib-list-item { padding: 10px 4px 10px 0; }
 .tabs-line { display: flex; align-items: center; gap: 8px; }
@@ -4537,7 +4545,11 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 
 /* 文件夹视图搜索：命中提示与全部展开 / 折叠 */
 .lib-search-bar { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px; white-space: nowrap; }
-.lib-search-bar .tool-btn { height: 24px; padding: 0 10px; font-size: 12px; }
+.lib-seg { display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; background: var(--bg-card); border: 1px solid var(--accent-glow); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-secondary); transition: var(--transition); }
+.lib-seg:hover { border-color: var(--accent-primary); }
+.lib-seg button { height: 100%; padding: 0 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.lib-seg button:hover { color: var(--text-primary); }
+.lib-seg i { width: 1px; height: 14px; background: var(--accent-glow); }
 .lib-search-bar-info { font-size: 12px; color: var(--text-muted); }
 
 #view-queue .view-header #btnQueueSaveAs { margin-left: auto; }

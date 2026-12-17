@@ -2,10 +2,13 @@ Upgrade Log:
 
 
 FPrism_XY v1.75 (2026-12-17)
+修复搜索或过滤状态下，文件夹视图里展开的曲目顺序错乱（如 01、10、11、02……）的问题，并让发送到列表时的碟号、曲号按数字排序；
+媒体库和播放列表在搜索状态下点“定位”，如果正在播放的曲目不在搜索结果里（或不在“全部”处设的过滤条件内），现在会自动清除搜索 / 过滤条件、恢复完整列表再定位，并给出提示（清除的搜索词仍保留在“最近三次”里）；
 山脉视图底部的频谱柱现在跟着横坐标划分：对数时按对数分段，线性时重新分成等宽的柱，不再宽窄不一；
 文件夹视图的搜索新增“路径”选项（默认勾选，记住你的选择）：勾选后搜索范围包括文件路径，直接输入目录名就能找到该目录下的曲目（原来只匹配标题、艺术家、专辑）；
 让山脉视图有更丰富的色彩与更强的动态效果；
-优化山脉视图的绘制，降低 CPU 占用。
+优化山脉视图的绘制，降低 CPU 占用；
+调整媒体库头部的布局等界面细节；首次启动的默认窗口宽度改为 1350。
 
 FPrism_XY v1.74 (2026-12-16)
 修复指标视图里整首分析的“DR”和“积分响度”与 Audio Lens 等工具相差较大的问题：改为保留左右两个声道计算（原来混成单声道，响度偏低约 3 dB 以上），DR 改用标准 DR 表的算法，解码采样率由 11025 Hz 提高到 22050 Hz（10 分钟以上的曲目仍为 11025 Hz）；CUE 分轨（含内嵌 CUE）现在按分轨分析，不再拿整个音频文件去算，换轨后也会重新分析；
@@ -130,10 +133,13 @@ FPrism_XY v1.23 (2026-12-08)
 
 FPrism_XY v1.75 (2026-12-17)
 
+Fixed the order of tracks expanded in the folder view while a search or filter is active (01, 10, 11, 02 …), and made disc and track numbers sort numerically when sending to a playlist.
+When "locate" is used in the library or a playlist while a search is active and the playing track is not among the results, the search (or the filter set under "All") is now cleared and the full list restored before locating, with a notice (the cleared keyword stays in the recent three).
 The spectrum bars at the bottom of the mountain view now follow the x-axis: logarithmic bands in log mode, equal-width bars regrouped in linear mode, instead of bars of uneven width.
 Folder-view search gets a "Path" option (ticked by default, remembered): when ticked the search also matches the file path, so typing a folder name finds the tracks under it (it used to match only title, artist and album).
 Gave the mountain view richer colours and stronger motion.
 Optimised the drawing of the mountain view to lower CPU use.
+Tidied the library header layout and other interface details; the default window width on first launch is now 1350.
 
 FPrism_XY v1.74 (2026-12-16)
 

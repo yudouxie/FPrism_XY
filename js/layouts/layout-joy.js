@@ -11,6 +11,8 @@
   var ROWS = 48;            // 山脉历史行数
   var PTS = 120;            // 山脉每行折线点数
   var PUSH_OPTS = [33, 66, 132];   // 每行间隔（ms）：33 = 频谱每更新一次推一行，66 = 两次，132 = 四次
+  var PEAK_MIX = 0.9;       // 山脊最高处向文字色偏的比例（0 = 不偏，1 = 完全是文字色）
+  var PEAK_ALPHA = 2.6;     // 山脊最高处的不透明度是山脚的多少倍（上限 1）
   var DB_OPTS = [-60, -66, -72, -78, -84];  // 图表下限 dB
   var DB_FLOOR = -60;       // 图表最低 dB
   var LOG_TICKS = [[20, '20'], [200, '200'], [1000, '1K'], [2000, '2K'], [5000, '5K'], [10000, '10K'], [20000, '20K']];
@@ -66,6 +68,8 @@
     return o;
   }
   var RING_N = 90;
+  var RING_HUE_SPAN = 135;  // 圈由内到外的色相跨度（度）：围绕主题色 ±67.5°，与频谱的“封面取色”一致；0 = 全部同一种颜色
+  var RING_KICK = 11;       // 圆点随电平向外蹦出的最大距离（圈半径 100 的坐标系里）
   function ringDots() {
     var o = '';
     for (var i = 0; i < RING_N; i++) {
@@ -344,11 +348,34 @@
   }
 
   /* ---------- 绘制 ---------- */
+  // 把任意 CSS 颜色解析成 [r,g,b]，再按比例混合；用来让山脊越高越向文字色偏亮（只在强调色和文字色之间过渡，不引入新色相）
+  var _cc = null, _colCache = {};
+  function rgbOf(str) {
+    if (_colCache[str]) return _colCache[str];
+    var rgb = null;
+    try {
+      if (!_cc) _cc = document.createElement('canvas').getContext('2d');
+      _cc.fillStyle = '#000'; _cc.fillStyle = str;
+      var s = _cc.fillStyle, m;
+      if ((m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(s))) rgb = [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+      else if ((m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(s))) rgb = [+m[1], +m[2], +m[3]];
+    } catch (e) {}
+    return (_colCache[str] = rgb);
+  }
+  function mixCol(a, b, t) {
+    var A = rgbOf(a), B = rgbOf(b); if (!A || !B) return a;
+    return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * t) + ',' + Math.round(A[1] + (B[1] - A[1]) * t) + ',' + Math.round(A[2] + (B[2] - A[2]) * t) + ')';
+  }
   function readAccent(now) {
     if (now - S.accentAt < 500) return;
     S.accentAt = now;
     var v = getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim();
     if (v) S.accent = v;
+    var hv = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim();
+    S.hi = hv || '#ffffff';
+    S.peakCol = mixCol(S.accent, S.hi, PEAK_MIX);
+    var A = rgbOf(S.accent), B = rgbOf(S.hi);
+    S.accRGB = A; S.pkRGB = (A && B) ? [A[0] + (B[0] - A[0]) * PEAK_MIX, A[1] + (B[1] - A[1]) * PEAK_MIX, A[2] + (B[2] - A[2]) * PEAK_MIX].map(Math.round) : null;
     var op = NaN;
     try { op = parseFloat(window.FPrismStorage && window.FPrismStorage.getItem('fb2k_spec_opacity')); } catch (e) {}
     S.opacity = isFinite(op) ? 0.5 + 0.5 * Math.min(1, Math.max(0, op)) : 1;   // 频谱透明度设置（柔化后）
@@ -396,14 +423,20 @@
         ctx.lineWidth = 1.1;
       }
       // 遮挡：擦除本行折线以下已画的远处线条（窗口半透明时也成立）
+      var pth = new Path2D(); pth.moveTo(xs[0], ys[0]);          // 折线只构造一次，擦除和描线共用
+      for (var q = 1; q < PTS; q++) pth.lineTo(xs[q], ys[q]);
+      var ep = new Path2D(pth); ep.lineTo(xs[PTS - 1], H + 2); ep.lineTo(xs[0], H + 2); ep.closePath();
       ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.moveTo(xs[0], ys[0]);
-      for (var q = 1; q < PTS; q++) ctx.lineTo(xs[q], ys[q]);
-      ctx.lineTo(xs[PTS - 1], H + 2); ctx.lineTo(xs[0], H + 2); ctx.closePath(); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = alpha * (S.opacity || 1);
-      ctx.beginPath(); ctx.moveTo(xs[0], ys[0]);
-      for (var p = 1; p < PTS; p++) ctx.lineTo(xs[p], ys[p]);
-      ctx.stroke();
+      ctx.fill(ep);
+      ctx.globalCompositeOperation = 'source-over';
+      var opc = S.opacity || 1;
+      if (S.accRGB && S.pkRGB) {                                   // 越高越亮、越不透明：沿竖直方向从（远淡近浓的）强调色渐变到偏亮的颜色，透明度写在渐变里
+        var sg = ctx.createLinearGradient(0, base, 0, base - amp * 0.5), A0 = S.accRGB, P0 = S.pkRGB;
+        sg.addColorStop(0, 'rgba(' + A0[0] + ',' + A0[1] + ',' + A0[2] + ',' + (alpha * opc).toFixed(3) + ')');
+        sg.addColorStop(1, 'rgba(' + P0[0] + ',' + P0[1] + ',' + P0[2] + ',' + Math.min(1, alpha * PEAK_ALPHA * opc).toFixed(3) + ')');
+        ctx.globalAlpha = 1; ctx.strokeStyle = sg;
+      } else { ctx.globalAlpha = alpha * opc; ctx.strokeStyle = S.accent; }
+      ctx.stroke(pth);
     }
     ctx.globalAlpha = 1;
   }
@@ -415,21 +448,33 @@
     var pitch = W / BANDS, bw = Math.max(1, pitch - (pitch > 6 ? 2 : 1));
     var g = ctx.createLinearGradient(0, H, 0, 0);
     g.addColorStop(0, 'rgba(255,255,255,0.18)'); g.addColorStop(1, S.accent);
-    var lin = S.xmode === 'lin', bx = null;
-    if (lin) {                                                  // 线性横坐标：分段是对数分布的，按各分段的中心频率换算位置，宽度到下一个分段为止
-      bx = new Float32Array(BANDS + 1);
-      for (var k = 0; k < BANDS; k++) bx[k] = freqPos(FMIN * Math.pow(S.fmax / FMIN, k / (BANDS - 1))) * W;
-      bx[BANDS] = bx[BANDS - 1] + (bx[BANDS - 1] - bx[BANDS - 2]);
+    // 柱的划分跟着横坐标走：对数时直接用主机给的对数分段；线性时重新分成等宽的柱（每根柱取它覆盖的频率范围里的最大值，窄于一个分段时在相邻分段间插值）
+    var lv = S.lvl, pk = S.peak;
+    if (S.xmode === 'lin') {
+      if (!S.lvlLin || S.lvlLin.length !== BANDS) { S.lvlLin = new Float32Array(BANDS); S.peakLin = new Float32Array(BANDS); }
+      var span = Math.log(S.fmax / FMIN), nb1 = BANDS - 1;
+      for (var j0 = 0; j0 < BANDS; j0++) {
+        var b0 = Math.min(nb1, Math.max(0, Math.log(posFreq(j0 / BANDS) / FMIN) / span * nb1)), b1 = Math.min(nb1, Math.max(0, Math.log(posFreq((j0 + 1) / BANDS) / FMIN) / span * nb1));
+        if (b1 - b0 <= 1) {
+          var bm = (b0 + b1) / 2, k0 = Math.floor(bm), k1 = Math.min(nb1, k0 + 1), tt = bm - k0;
+          S.lvlLin[j0] = S.lvl[k0] * (1 - tt) + S.lvl[k1] * tt; S.peakLin[j0] = S.peak[k0] * (1 - tt) + S.peak[k1] * tt;
+        } else {
+          var mv = 0, mp = 0;
+          for (var k = Math.ceil(b0); k <= Math.floor(b1); k++) { if (S.lvl[k] > mv) mv = S.lvl[k]; if (S.peak[k] > mp) mp = S.peak[k]; }
+          S.lvlLin[j0] = mv; S.peakLin[j0] = mp;
+        }
+      }
+      lv = S.lvlLin; pk = S.peakLin;
     }
     ctx.beginPath();
-    for (var i = 0; i < BANDS; i++) { var h = Math.round(S.lvl[i] * H); if (h > 0) { if (lin) ctx.rect(bx[i], H - h, Math.max(1, bx[i + 1] - bx[i] - 1), h); else ctx.rect(i * pitch, H - h, bw, h); } }
+    for (var i = 0; i < BANDS; i++) { var h = Math.round(lv[i] * H); if (h > 0) ctx.rect(i * pitch, H - h, bw, h); }
     // 底色：主题强调色半透明，浅色 / 中性配色下柱子也看得见；上面再叠原来的渐变
     ctx.globalAlpha = 0.42; ctx.fillStyle = S.accent; ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fill();
     ctx.fillStyle = S.accent;
     for (var j = 0; j < BANDS; j++) {
-      var ph = Math.round(S.peak[j] * H);
-      if (ph > 1) { if (lin) ctx.fillRect(bx[j], Math.max(0, H - ph - 3), Math.max(1, bx[j + 1] - bx[j] - 1), 2); else ctx.fillRect(j * pitch, Math.max(0, H - ph - 3), bw, 2); }
+      var ph = Math.round(pk[j] * H);
+      if (ph > 1) ctx.fillRect(j * pitch, Math.max(0, H - ph - 3), bw, 2);
     }
   }
   /* ---------- 音色图（与 Stereo 左右对应）：低 / 中 / 高三频段占比 → 三角形里的一个点，带渐隐拖尾 ---------- */
@@ -497,21 +542,25 @@
       if (b) tm = Math.max(0, Math.min(1, (lufs(b.ms) + 40) / 32));
     }
     RG.L = k(RG.L, tl, 0.5, 0.12); RG.R = k(RG.R, tr, 0.5, 0.12); RG.lg_v = k(RG.lg_v, tm, 0.3, 0.08);
-    if (RG.fl) { sa(RG.fl, 'opacity', (0.3 + 0.7 * RG.L).toFixed(3)); sa(RG.fl, 'stroke-width', (0.6 + 1.1 * RG.L).toFixed(2)); }
-    if (RG.fr) { sa(RG.fr, 'opacity', (0.3 + 0.7 * RG.R).toFixed(3)); sa(RG.fr, 'stroke-width', (0.6 + 1.1 * RG.R).toFixed(2)); }
+    if (RG.fl) { sa(RG.fl, 'opacity', (0.3 + 0.7 * RG.L).toFixed(3)); sa(RG.fl, 'stroke-width', (0.6 + 2.0 * RG.L).toFixed(2)); }
+    if (RG.fr) { sa(RG.fr, 'opacity', (0.3 + 0.7 * RG.R).toFixed(3)); sa(RG.fr, 'stroke-width', (0.6 + 2.0 * RG.R).toFixed(2)); }
     // 圆点：每个点各取自己那一段频段的最大值（200 段 → 90 点，基本不丢数据）
     var nb = BANDS;
     for (var i = 0; i < RING_N; i++) {
       var lo = Math.floor(i / RING_N * nb), hi = Math.max(lo + 1, Math.ceil((i + 1) / RING_N * nb)), m = 0;
       for (var q = lo; q < hi && q < nb; q++) if (S.lvl[q] > m) m = S.lvl[q];
       m = Math.min(1, m * 1.15);
-      m = k(RG.dl[i] || 0, m, 0.6, 0.2); RG.dl[i] = m;
+      m = k(RG.dl[i] || 0, m, 0.75, 0.3); RG.dl[i] = m;
       var c1 = RG.dots[i];
-      if (c1) { sa(c1, 'r', (0.6 + 1.9 * m).toFixed(2)); sa(c1, 'opacity', (0.25 + 0.75 * m).toFixed(2)); }
+      if (c1) {
+        var a1 = Math.PI + (i + 0.5) / RING_N * 2 * Math.PI, rr1 = 68.5 + RING_KICK * m;     // 圆点随电平向外“蹦”出去，而不只是变大
+        sa(c1, 'cx', (rr1 * Math.sin(a1)).toFixed(2)); sa(c1, 'cy', (-rr1 * Math.cos(a1)).toFixed(2));
+        sa(c1, 'r', (0.6 + 3.6 * m).toFixed(2)); sa(c1, 'opacity', (0.25 + 0.75 * m).toFixed(2));
+      }
     }
     // 转动：哪个声道强就往哪边转（右强顺时针、左强逆时针），差得越多转得越快
     var dtp = RG.t ? Math.min(100, now - RG.t) : 0; RG.t = now;
-    var wt = live ? Math.max(-360, Math.min(360, (RG.R - RG.L) * 900)) : 0;
+    var wt = live ? Math.max(-720, Math.min(720, (RG.R - RG.L) * 1800)) : 0;
     RG.w = k(RG.w || 0, wt, 0.2, 0.12);
     RG.phi = ((RG.phi || 0) + RG.w * dtp / 1000) % 360;
     if (RG.dg) sa(RG.dg, 'transform', 'rotate(' + RG.phi.toFixed(2) + ')');
@@ -560,7 +609,7 @@
     if (RG.cc) {
       // 一半看绝对宽度，一半看相对这首歌平均宽度的起伏，这样不同的歌都能看出动静
       var wa = cl((RG.w2 - 0.05) / 0.35, 0, 1), wr = cl(0.5 + (RG.w2 - RG.wm) / 0.16, 0, 1), ws = 0.5 * wa + 0.5 * wr;
-      var rr0 = 81 + 10.5 * ws, per = 2 * Math.PI * rr0 / 8, dash = per * 0.8;
+      var rr0 = 78 + 15 * ws, per = 2 * Math.PI * rr0 / 8, dash = per * 0.8;
       sa(RG.cc, 'r', rr0.toFixed(2));
       sa(RG.cc, 'stroke-dasharray', dash.toFixed(1) + ' ' + (per - dash).toFixed(1));
       sa(RG.cc, 'stroke-width', (0.6 + 0.7 * ws).toFixed(2));
@@ -572,7 +621,7 @@
     var pkv = live && M.on && M.iPk > 1e-5 ? cl((20 * Math.log10(M.iPk) + 36) / 36, 0, 1) : 0;
     RG.pa += (pkv - RG.pa) * 0.04;
     var tr = live ? Math.max(0, pkv - RG.pa - 0.03) : 0;
-    RG.pe = kk(RG.pe, cl(tr * 3.2, 0, 1), 0.7, 0.12); RG.dphi = (RG.dphi + tr * 14) % 360;
+    RG.pe = kk(RG.pe, cl(tr * 5, 0, 1), 0.8, 0.12); RG.dphi = (RG.dphi + tr * 40) % 360;
     if (RG.cd) { sa(RG.cd, 'opacity', (0.3 + 0.7 * RG.pe).toFixed(2)); sa(RG.cd, 'transform', 'rotate(' + RG.dphi.toFixed(1) + ')'); }
     // 3. 剩余时间 → 最后 30 秒：30 根刻度，每秒熄灭一根（从最后一根往回）
     if (RG.cdn) {
@@ -591,12 +640,25 @@
     if (now - RG.colT > 120 && RG.el) {
       RG.colT = now;
       var a = accentRGB(), hsl = rgb2hsl(a.r, a.g, a.b), H = hsl[0], Sx = hsl[1], Lx = hsl[2], tl = RG.tilt, col;
+      var bh = null, bs = 0, bl = 0;
       if (Sx < 0.12) col = 'hsl(0,0%,' + (cl(Lx + tl * 0.14, 0.12, 0.92) * 100).toFixed(1) + '%)';
       else {
         var tgt = tl < 0 ? 30 : 215, d = ((tgt - H + 540) % 360) - 180;
-        col = 'hsl(' + ((H + d * Math.abs(tl) * 0.14 + 360) % 360).toFixed(1) + ',' + (Sx * 100).toFixed(1) + '%,' + (cl(Lx + tl * 0.05, 0.1, 0.9) * 100).toFixed(1) + '%)';
+        bh = (H + d * Math.abs(tl) * 0.14 + 360) % 360; bs = Sx * 100; bl = cl(Lx + tl * 0.05, 0.1, 0.9) * 100;
+        col = 'hsl(' + bh.toFixed(1) + ',' + bs.toFixed(1) + '%,' + bl.toFixed(1) + '%)';
       }
-      if (col !== RG.colS) { RG.colS = col; RG.el.style.color = col; }
+      if (col !== RG.colS) {
+        RG.colS = col; RG.el.style.color = col;
+        // 由内到外各圈取不同色相（围绕当前圈色 ±RING_HUE_SPAN/2）；中性灰主题不加色相，各圈沿用同一个灰
+        if (!RG.shade) {
+          var q1 = function (s) { return RG.el.querySelector(s); };
+          RG.shade = [[q1('.r0'), 56], [q1('.rot.a'), 59.5], [q1('.lg'), 63.5], [q1('.dots'), 68.5], [q1('.rot.b'), 75], [q1('.fanL'), 83], [q1('.fanR'), 83], [q1('.rot.c'), 88], [q1('.cdn'), 90.5], [q1('.rot.d'), 93]];
+        }
+        RG.shade.forEach(function (sh) {
+          if (!sh[0]) return;
+          sh[0].style.color = bh == null || !RING_HUE_SPAN ? '' : 'hsl(' + ((bh + ((sh[1] - 56) / 37 - 0.5) * RING_HUE_SPAN + 360) % 360).toFixed(1) + ',' + bs.toFixed(1) + '%,' + bl.toFixed(1) + '%)';
+        });
+      }
     }
     // 5. 音量 → 整体亮度（音量越小圈越淡，下限约 35%）
     if (now - RG.volT > 250 && RG.el) {

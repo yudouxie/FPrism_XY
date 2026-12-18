@@ -4347,7 +4347,7 @@ html[data-start-view="settings"] #view-settings { display: flex; flex-direction:
 /* 媒体库头部用网格排：
    第一行  标题（左）                 媒体库配置 / 库检查（右）
    第二行  全部 / 路径 / 搜索 / 展|叠（左）   定位 + 专辑·艺术家·流派·文件夹（右）
-   第三行  专辑总数（右） */
+   第三行  搜索命中数（左）、专辑总数（右） */
 #view-library .view-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 8px; align-items: center; }
 #view-library .view-header h2 { grid-column: 1; grid-row: 1; margin: 0; height: 28px; line-height: 28px; }
 #view-library .lib-toolbar { display: contents; }
@@ -4356,6 +4356,7 @@ html[data-start-view="settings"] #view-settings { display: flex; flex-direction:
 #view-library .lib-tb-row:last-child { grid-column: 1; grid-row: 2; justify-self: start; }
 #view-library .view-tabs { grid-column: 2; grid-row: 2; justify-self: end; margin-top: 0; align-items: center; }
 #view-library #libAlbumCount { grid-column: 1 / -1; grid-row: 3; margin: 0; text-align: right; }
+#view-library #libHitInfo { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin: 0; }   /* 搜索命中数：与右边的专辑总数同一行，靠左 */
 #libraryContainer .lib-tree-item { padding-right: 4px; }
 #libraryContainer .lib-list-item { padding: 10px 4px 10px 0; }
 .tabs-line { display: flex; align-items: center; gap: 8px; }
@@ -4562,6 +4563,5 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .lib-seg button { height: 100%; padding: 0 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .lib-seg button:hover { color: var(--text-primary); }
 .lib-seg i { width: 1px; height: 14px; background: var(--accent-glow); }
-.lib-search-bar-info { font-size: 12px; color: var(--text-muted); }
 
 #view-queue .view-header #btnQueueSaveAs { margin-left: auto; }

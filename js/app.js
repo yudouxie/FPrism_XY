@@ -6248,7 +6248,8 @@
       var ct = $('#libraryContainer');
       if (!ct) return;
 
-      if (!q) this._refreshLibStats();
+      if (!q) { this._searchHitTracks = null; this._searchHitLeafDirs = null; this._refreshLibStats(); }
+      this._renderHitInfo();
 
       var listItems = ct.querySelectorAll('.lib-list-item');
       if (listItems.length) {
@@ -6397,6 +6398,7 @@
         var r = await invoke('library.query', { query: query, limit: 500000 });
         if (this._searchQueryStr !== query || (this._libSearchRaw || '') !== rawQ) return;   // 期间又换了搜索词
         var tracks = cueDedupeRows((r && (r.tracks || r.items)) || []);
+        this._searchHitTracks = tracks.length; this._searchHitLeafDirs = null; this._renderHitInfo();
         // 按匹配的曲目统计：每个专辑 / 艺术家 / 流派各有多少首命中（艺术家按每首曲目署名的艺术家值计，不含专辑艺术家）
         this._collapseListItems(ct);      // 展开的曲目是按旧搜索查出来的，收起
         var cnts = { album: {}, artist: {}, genre: {} };
@@ -6509,6 +6511,7 @@
         this._searchDirSet = dirSet;
         this._searchDirCount = dirCount;
         this._searchExpandCount = 0;
+        this._searchHitTracks = pathSet.size; this._searchHitLeafDirs = Object.keys(parentCount).length; this._renderHitInfo();
         this._searchNoAuto = false; this._searchForceExpand = false;
 
         var albumEl = $('#libAlbumCount');
@@ -6596,17 +6599,29 @@
       });
       this._updateSearchBar();
     },
-    // 文件夹视图搜索时，在标签栏旁显示“命中 N 个目录，已折叠”（命中很多时）和“全部展开 / 全部折叠”按钮
+    // 文件夹视图搜索时，在标签栏旁显示“全部展开 / 全部折叠”按钮；命中数见 _renderHitInfo
     _updateSearchBar() {
       var bar = $('#libSearchBar');
       if (!bar) return;
       var tabBtn = document.querySelector('.tabs-row .tab-btn.active');
       var on = !!(this._libSearchQuery && this._searchPathSet && tabBtn && tabBtn.dataset.tab === 'folder');
       bar.style.display = on ? '' : 'none';
+      this._renderHitInfo();
       if (!on) return;
-      var info = $('#libSearchBarInfo');
-      var big = (this._searchHitDirs || 0) > 80 && !this._searchForceExpand;
-      if (info) info.textContent = big ? Tf('命中 {0} 个目录，已折叠', this._searchHitDirs) : '';
+    },
+    // 搜索命中数：显示在标题栏第三行靠左（与右边的专辑总数同一行），随搜索结果实时更新
+    _renderHitInfo() {
+      var el = $('#libHitInfo');
+      if (!el) return;
+      var n = this._searchHitTracks;
+      if (!this._libSearchQuery || n == null) { el.style.display = 'none'; el.textContent = ''; return; }
+      var tabBtn = document.querySelector('.tabs-row .tab-btn.active');
+      var folder = !!(tabBtn && tabBtn.dataset.tab === 'folder') && this._searchHitLeafDirs != null;
+      var collapsed = folder && (this._searchHitDirs || 0) > 80 && !this._searchForceExpand;
+      el.textContent = !folder ? Tf('命中 {0} 首', n)
+        : collapsed ? Tf('命中 {0} 首，{1} 个目录，已折叠', n, this._searchHitLeafDirs)
+        : Tf('命中 {0} 首，{1} 个目录', n, this._searchHitLeafDirs);
+      el.style.display = '';
     },
     _searchExpandAll() {
       this._searchNoAuto = false;

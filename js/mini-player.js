@@ -346,15 +346,43 @@
       if (d && typeof d.volume !== 'undefined') updateMuteBtn(d.volume);
     });
 
+    // 迷你窗存在时，托盘点击由这里负责（主窗口最小化后页面会被挂起，它自己的处理代码不一定能跑）
+    // 主窗口已最小化 → 还原并提到前台
+    function mainMinimized() {
+      return invoke('window.getAllWindows').then(function(r) {
+        var list = (r && (r.items || r.windows)) || [];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].windowId === 'main' || list[i].isMain) {
+            var lc = list[i].shell && list[i].shell.lifecycle;
+            return !!(lc && lc.minimized);
+          }
+        }
+        return false;
+      });
+    }
+    function focusMain() { return invoke('window.focus', { windowId: 'main' }).catch(function() {}); }
+    function stampRestore() {
+      return invoke('misc.getProfilePath').then(function(r) {
+        var prof = String((r && (r.path || r.value || r.profilePath)) || '').replace(/[\\\/]+$/, '');
+        if (!prof) return;
+        return invoke('file.write', { path: prof + '\\wsh-data\\tray-restore.ts', content: String(Date.now()) });
+      }).catch(function() {});
+    }
+    function restoreMain() {
+      return stampRestore().then(function() {
+        return invoke('window.restore', { windowId: 'main' }).then(focusMain).catch(focusMain);
+      });
+    }
     onEvent('tray:click', function(d) {
-      if (d && d.button === 0) {
-        invoke('window.focus', { windowId: 'main' }).catch(function() {});
-      }
+      var b = d && d.button;
+      if (b !== undefined && b !== null && b !== 0 && b !== 'left') return;
+      // 只负责“主窗口已最小化 → 还原”；“不最小化时点托盘 → 最小化”由主窗口页面自己做（对别的窗口发最小化命令不一定生效）
+      mainMinimized().then(function(min) { if (min) restoreMain(); }).catch(focusMain);
     });
     onEvent('tray:menuItemClicked', function(d) {
       var id = d && d.id;
       if (id === 'tray_show') {
-        invoke('window.focus', { windowId: 'main' }).catch(function() {});
+        mainMinimized().then(function(min) { if (min) restoreMain(); else focusMain(); }).catch(focusMain);
       }
     });
   }

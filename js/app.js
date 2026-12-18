@@ -846,8 +846,12 @@
       await invoke('playlist.setSelection', { playlist: playlistIdx, indices: idxs, clearOthers: true }).catch(function(){});
     } catch (err) {  }
     var sorted = idxs.slice().sort(function(a, b) { return a - b; });
+    var clipSel = function() { App._plSelected = {}; sorted.forEach(function(i) { App._plSelected[i] = true; }); };
+    var removeItem = { label: '移出列表', _onClick: function() { App._plRemoveTracks(playlistIdx, sorted); } };
     var commonItems = [
-      { label: '移出列表', _onClick: function() { App._plRemoveTracks(playlistIdx, sorted); } }
+      { label: '复制曲目 (Ctrl+C)', _onClick: function() { clipSel(); App._plCopyTracks(false); } },
+      { label: '剪切曲目 (Ctrl+X)', _onClick: function() { clipSel(); App._plCopyTracks(true); } },
+      { label: '粘贴曲目 (Ctrl+V)', _onClick: function() { App._plPasteTracks(); } }
     ];
     var plFoldItems = [];
     if (App._plViewMode !== 'albums') {
@@ -856,7 +860,9 @@
         ? { label: '全部展开', _onClick: function() { App._plExpandAll(); } }
         : { label: '全部折叠', _onClick: function() { App._plCollapseAll(); } });
     }
-    showCtxMenu(e, { mode: 'selection', selfItems: plFoldItems.concat(selfItems || [], commonItems) });
+    // “移出列表”排第二（前面只放折叠 / 刷新这类一项），其余自带项、复制剪切粘贴依次在后
+    var baseItems = plFoldItems.concat(selfItems || []);
+    showCtxMenu(e, { mode: 'selection', selfItems: baseItems.slice(0, 1).concat([removeItem], baseItems.slice(1), commonItems) });
   }
 
   var _activeCtxMenu = null;
@@ -1011,6 +1017,7 @@
         }
         var label = it.displayLabel || it.label || '';
         if (/^(删除文件|Delete file\(s\))$/i.test(label)) label = '删除文件（慎重）';
+        if (/^(Copy|复制)$/.test(label) && !it._onClick) label = '复制文件到剪贴板';   // foobar 原生“复制”是把文件放进系统剪贴板，与主题的 Ctrl+C（复制曲目）区分
         if (!label) return;
         var kids = it.children || it.submenu;
         var hasSub = kids && kids.length > 0;
@@ -1266,6 +1273,7 @@
       var vChk = $('#chkEnableVideo');
       if (vChk) vChk.checked = this.enableVideo;
       this._toggleVideoNav(this.enableVideo);
+      var snapChk = $('#chkWinSnap'); if (snapChk) snapChk.checked = localStorage.getItem('fb2k_win_snap') !== 'false';
       this.enableLyricFloat = localStorage.getItem('fb2k_enable_lyric_float') !== 'false';
       this.enableLyricFull = localStorage.getItem('fb2k_enable_lyric_full') !== 'false';
       var lfChk = $('#chkEnableLyricFloat'); if (lfChk) lfChk.checked = this.enableLyricFloat;
@@ -1628,6 +1636,18 @@
           }
           self._syncHostSelection();
         });
+        // Ctrl+C / Ctrl+X / Ctrl+V：在播放列表之间复制、移动曲目（粘贴时跳过目标列表里已有的）
+        document.addEventListener('keydown', function plClip(e) {
+          if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+          var k = String(e.key || '').toLowerCase();
+          if (k !== 'c' && k !== 'x' && k !== 'v') return;
+          if (!document.querySelector('#view-playlist.active')) return;
+          var t = e.target;
+          if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+          if (k !== 'v') { try { if (String(window.getSelection() || '').length) return; } catch (x) {} }
+          e.preventDefault();
+          if (k === 'v') self._plPasteTracks(); else self._plCopyTracks(k === 'x');
+        });
         this._initPlColumnResize();
         this._plInitDragReorder(plContainer);
       }
@@ -1654,6 +1674,7 @@
             toast('默认列表不可删除', 'error');
             return;
           }
+          if (await this._plProtBlock(this.curPl, '该列表已设保护，不能删除。点列表下拉里的锁头可解除')) return;
         } catch (e) {}
         if (await fpConfirm(T('删除？'))) {
           await invoke('playlist.remove', { playlist: this.curPl });
@@ -1678,6 +1699,17 @@
           this.refreshPl();
         }
       });
+      $('#btnPlProtect')?.addEventListener('click', async () => {
+        try {
+          const arr = plListFrom(await invoke('playlist.getAll'));
+          const cur = arr.find(p => String(p.index) === String(this.curPl));
+          if (!cur || !cur.guid || this._isBufferPlName(cur.name)) return;
+          const on = this._protToggle(String(cur.guid));
+          toast(on ? '已设为保护列表' : '已取消保护', 'success');
+          this._updateProtBtn(arr);
+        } catch (e) {}
+      });
+      $('#playlistSelect')?.addEventListener('change', () => { setTimeout(() => this._updateProtBtn(), 150); });
       $('#btnRenamePlaylist')?.addEventListener('click', async () => {
         const sel = $('#playlistSelect');
         const opt = sel?.selectedOptions?.[0];
@@ -1701,6 +1733,7 @@
         }
       });
       $('#btnClearPlaylist')?.addEventListener('click', async () => {
+        if (await this._plProtBlock(this.curPl, '该列表已设保护，不能清空。点列表下拉里的锁头可解除')) return;
         try {
           const info = await invoke('playlist.isAutoplaylist', { playlist: this.curPl });
           if (info && info.isAutoplaylist) {
@@ -1889,6 +1922,9 @@
       $('#chkIsoGenXml')?.addEventListener('change', e => {
         this.isoGenXml = e.target.checked;
         localStorage.setItem('fb2k_iso_gen_xml', this.isoGenXml);
+      });
+      $('#chkWinSnap')?.addEventListener('change', e => {
+        localStorage.setItem('fb2k_win_snap', e.target.checked ? 'true' : 'false');
       });
       $('#chkEnableVideo')?.addEventListener('change', e => {
         this.enableVideo = e.target.checked;
@@ -4020,6 +4056,39 @@
         var hueSpan = isThemeHue ? 135 : 360;
         var specSat = cinfo.neutral ? 0 : 1;   // 颜色来源是中性灰：饱和度归零，频谱纯灰
 
+        // 底部控制栏频谱（居中方向）：鼠标靠近中间的播放控制区时，左右两塔向两侧让出中间一段，移开后缓缓合拢
+        // 感应范围比让位范围再向两边多出一截，鼠标快到按钮、总时长数字、静音喇叭时就开始让
+        if (!this._cbGapBound) {
+          var _bar = $('#tb-controlbar');
+          var _grp = $('#cb-button-group');
+          if (_bar && _grp) {
+            this._cbGapBound = true;
+            this._cbGapTarget = 0; this._cbGapCur = 0;
+            var _selfGap = this;
+            _bar.addEventListener('mousemove', function (e) {
+              var cv = $('#cb-spectrum');
+              if (!cv || cv.clientWidth < 1) { _selfGap._cbGapTarget = 0; return; }
+              var cr = cv.getBoundingClientRect();
+              var cx = cr.left + cr.width / 2;
+              // 让位范围：播放按钮组 + 左边的总时长数字 + 右边的静音喇叭（看不见的元素宽度为 0，自动忽略）
+              var half = 0;
+              [_grp, $('#cb-duration'), $('#cb-mute-icon')].forEach(function (el) {
+                if (!el) return;
+                var r = el.getBoundingClientRect();
+                if (r.width < 1) return;
+                half = Math.max(half, Math.abs(r.left - cx), Math.abs(r.right - cx));
+              });
+              if (Math.abs(e.clientX - cx) <= half + 60) _selfGap._cbGapTarget = Math.max(0, Math.min(half + 22, cr.width * 0.4));
+              else _selfGap._cbGapTarget = 0;
+            });
+            _bar.addEventListener('mouseleave', function () { _selfGap._cbGapTarget = 0; });
+          }
+        }
+        if (this._cbGapCur !== this._cbGapTarget) {
+          this._cbGapCur += (this._cbGapTarget - this._cbGapCur) * 0.35;
+          if (Math.abs(this._cbGapTarget - this._cbGapCur) < 0.5) this._cbGapCur = this._cbGapTarget;
+        }
+
         for (var ci = 0; ci < canvases.length; ci++) {
           var canvas = canvases[ci];
           if (!canvas || !canvas.parentNode) continue;
@@ -4040,10 +4109,13 @@
           ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
           ctx.clearRect(0, 0, w, h);
 
-          var barW = (w - (totalBars - 1) * gapPx) / totalBars;
-          if (barW < 0.3) continue;
           // 方向：只有底部控制栏频谱可选。up = 自下向上；down = 自上向下（瀑布）；center = 以进度线（垂直居中）为轴上下对称
           var dir = canvas.id === 'cb-spectrum' ? (this.spectrumCbDir || 'center') : 'up';
+          // 中间让位：gapHalf = 半个柱间隙 +（悬停按钮时）额外让出的半宽；左塔在 [0, w/2-gapHalf]，右塔从 w/2+gapHalf 起
+          var gapHalf = gapPx / 2 + (canvas.id === 'cb-spectrum' && dir === 'center' ? (this._cbGapCur || 0) : 0);
+          var barW = ((w / 2 - gapHalf) - (bands - 1) * gapPx) / bands;
+          if (barW < 0.3) continue;
+          var xOf = function (i) { return i < bands ? i * (barW + gapPx) : w / 2 + gapHalf + (i - bands) * (barW + gapPx); };
           var barTop = function (hv) { return dir === 'down' ? 0 : dir === 'center' ? (h - hv) / 2 : h - hv; };
 
           if (this.spectrumStyle === 'led') {
@@ -4056,7 +4128,7 @@
               var bi = i < bands ? i : totalBars - 1 - i;
               var level = smooth[bi];
               var litCount = Math.round(level * maxSegs);
-              var x = i * (barW + gapPx);
+              var x = xOf(i);
               var hue = hueStart + bi * (hueSpan / bands);
               var hVal = level * h;
               var yTop0 = barTop(hVal);
@@ -4093,7 +4165,7 @@
               var bi = i < bands ? i : totalBars - 1 - i;
               var hVal = smooth[bi] * h;
               if (hVal < 1) continue;
-              var x = i * (barW + gapPx);
+              var x = xOf(i);
               var hue = hueStart + bi * (hueSpan / bands);
 
               var yTop = barTop(hVal);
@@ -6107,7 +6179,14 @@
         rqSave();
         setTimeout(hideHint, 150);
       });
-      $('#libSearch')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) rqSave(); });
+      $('#libSearch')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) rqSave();
+        // Esc：先收起提示框（输入法组合期间留给输入法；提示已收起时放行，不吞掉别处的 Esc）
+        else if (e.key === 'Escape' && !e.isComposing) {
+          var hint = $('#libSearchHint');
+          if (hint && hint.style.display !== 'none') { e.preventDefault(); e.stopPropagation(); hideHint(); }
+        }
+      });
       // 鼠标移到搜索框上也显示提示；移开且输入框没有焦点时收起
       var lsWrap = document.querySelector('.lib-search-wrap');
       if (lsWrap) {
@@ -8424,6 +8503,13 @@
       this._artFallbackInstalled = true;
     },
     async refreshCover() {
+      // 换歌（上一首 / 下一首 / 点播其他曲目）：配色直接从当前颜色渐变到新封面的颜色，不经过“回到中间状态”
+      if (!this._colorReset) {
+        var _tms = this._colorFadeMs();
+        this._beginColorFade(_tms);
+        clearTimeout(this._colorFadeTimer);
+        this._colorFadeTimer = setTimeout(() => { this._endColorFade(false); }, _tms + 400);
+      }
       const img = $('#albumCover');
       const smImg = $('#cb-cover-img');
       this._coverUrl = null;
@@ -8676,6 +8762,42 @@
       } catch (e) {  }
       return focus;
     },
+    // 停止后配色渐变复原：渐变时长与山脉“走完”一致（行数 48 × 行间隔，默认约 3.2 秒）
+    _colorFadeMs() {
+      var rowMs = parseInt(localStorage.getItem('fb2k_joy_pushms') || '66', 10) || 66;
+      return 48 * rowMs;
+    },
+    // 打开渐变：强调色、背景虚化图、色彩混合层都按 ms 过渡（结束时由 _endColorFade 关掉）
+    _beginColorFade(ms) {
+      var de = document.documentElement, bg = $('#bg-blur'), blend = $('#bg-blend');
+      de.style.setProperty('--accent-fade-ms', ms + 'ms');
+      de.classList.add('accent-fade');
+      if (bg) bg.style.transition = 'opacity ' + ms + 'ms ease';
+      if (blend) blend.style.transition = 'opacity ' + ms + 'ms ease, background ' + ms + 'ms ease';
+    },
+    _fadeColorsToDefault() {
+      var self = this;
+      var ms = self._colorFadeMs();
+      self._colorReset = true;
+      self._coverUrl = null;
+      self._coverAccentHue = null;
+      var bg = $('#bg-blur'), blend = $('#bg-blend');
+      self._beginColorFade(ms);
+      if (bg) bg.classList.remove('show');
+      if (blend && self.blendEnabled) blend.style.background = self.blendColor || 'rgba(135, 135, 135, 0.3)';
+      try { self._applyAccent(); } catch (e) {}
+      clearTimeout(self._colorFadeTimer);
+      self._colorFadeTimer = setTimeout(function() { self._endColorFade(true); }, ms + 80);
+    },
+    _endColorFade(settle) {
+      clearTimeout(this._colorFadeTimer);
+      var de = document.documentElement, bg = $('#bg-blur'), blend = $('#bg-blend');
+      de.classList.remove('accent-fade');
+      de.style.removeProperty('--accent-fade-ms');
+      if (bg) bg.style.transition = '';
+      if (blend) blend.style.transition = '';
+      if (settle) { try { this.updateBackground(); } catch (e) {} }   // 渐变结束后一次性收尾：清掉背景图，状态与“刚打开”一致
+    },
     async updateBackground() {
       const bg = $('#bg-blur');
       const blend = $('#bg-blend');
@@ -8708,6 +8830,7 @@
 
       if (bgUrl) {
         var url = bgUrl;
+        var _prevCover = bg.dataset.cover;     // 换图前先记下旧图，下面做交叉淡入
         if (bg.dataset.cover !== url) {
           var loaded = await new Promise(function (resolve) {
             var im = new Image();
@@ -8719,6 +8842,23 @@
           if (loaded) bg.dataset.cover = url;
         }
         if (bg.dataset.cover === url) {
+          // 背景图交叉淡入：把旧图复制成一层“幽灵”盖在上面，慢慢淡出，露出下面已换成新图的背景
+          if (_prevCover && _prevCover !== url && bg.classList.contains('show') && bg.style.backgroundImage) {
+            try {
+              var _ms = this._colorFadeMs();
+              var _gh = bg.cloneNode(false);
+              _gh.removeAttribute('id'); _gh.className = '';
+              _gh.style.opacity = getComputedStyle(bg).opacity;
+              _gh.style.transition = 'opacity ' + _ms + 'ms ease';
+              _gh.style.pointerEvents = 'none';
+              _gh.style.position = 'absolute'; _gh.style.left = '0'; _gh.style.top = '0'; _gh.style.width = '100%'; _gh.style.height = '100%';
+              _gh.style.backgroundRepeat = 'no-repeat'; _gh.style.transform = 'translateZ(0)';
+              bg.parentNode.insertBefore(_gh, bg.nextSibling);
+              void _gh.offsetWidth;
+              _gh.style.opacity = '0';
+              setTimeout(function() { if (_gh.parentNode) _gh.parentNode.removeChild(_gh); }, _ms + 150);
+            } catch (eGh) {}
+          }
           bg.style.backgroundImage = 'url("' + url + '")';
           bg.style.backgroundSize = bgSize;
           var focusPos = '50% 50%';
@@ -8793,6 +8933,7 @@
           o.value = pl.index;
           o.setAttribute('data-buffer', this._isBufferPlName(pl.name) ? '1' : '0');
           o.setAttribute('data-raw-name', String(pl.name == null ? '' : pl.name));
+          o.setAttribute('data-guid', String(pl.guid || ''));
           o.textContent = dispPlName(pl.name) + (pl.isAutoplaylist ? ' ⚡' : '');
           sel.appendChild(o);
         });
@@ -8854,6 +8995,7 @@
           }
         }
         this._updateDeleteBtnState(list);
+        this._updateProtBtn(list);
       } catch (e) {  }
     },
     async _updateDeleteBtnState(list) {
@@ -8878,6 +9020,23 @@
         }
       } catch (e) {  }
     },
+    // 新建按钮左边的锁：既是开关也显示状态；当前列表已保护时为选中样式
+    async _updateProtBtn(list) {
+      var btn = $('#btnPlProtect');
+      if (!btn) return;
+      try {
+        if (!list) list = plListFrom(await invoke('playlist.getAll'));
+        var cur = null;
+        (Array.isArray(list) ? list : []).forEach(function(pl) { if (String(pl.index) === String(this.curPl)) cur = pl; }, this);
+        var guid = cur && cur.guid ? String(cur.guid) : '';
+        var buf = !cur || this._isBufferPlName(cur.name);
+        var on = !!guid && !buf && this._protGuids().has(guid);
+        btn.disabled = !guid || buf;
+        btn.style.opacity = btn.disabled ? '0.35' : '';
+        btn.classList.toggle('active', on);
+        btn.setAttribute('data-tip', T(on ? '已保护，点击取消保护' : '未保护，点击保护此列表（防删除、防清空）'));
+      } catch (e) {}
+    },
     async _deletePlaylistByIndex(plIndex, cb) {
       var done = typeof cb === 'function';
       try {
@@ -8901,6 +9060,7 @@
           if (done) cb(false);
           return;
         }
+        if (await this._plProtBlock(plIndex, '该列表已设保护，不能删除。点列表下拉里的锁头可解除')) { if (done) cb(false); return; }
         if (!(await fpConfirm(Tf('删除列表「{0}」？', tName)))) { if (done) cb(false); return; }
         await invoke('playlist.remove', { playlist: plIndex });
         toast('已删除', 'success');
@@ -10467,6 +10627,7 @@
       await this._plRemoveTracks(this.curPl, idxs);
     },
     _plRemoveTracks: async function(playlistIdx, indices) {
+      if (await this._plProtBlock(playlistIdx, '该列表已设保护，不能移出曲目。点列表下拉里的锁头可解除')) return;
       var before = null;
       try {
         before = await invoke('playlist.getTrackCount', { playlist: playlistIdx }).catch(function() { return null; });
@@ -13757,7 +13918,7 @@
         }
         const chk = r => { if (r && r.success === false) throw new Error(String(r.error || 'failed')); return r; };
         let idx = this.curPl;
-        if (await this._isPlLocked(idx)) {
+        if ((await this._isPlLocked(idx)) || (await this._isPlProtected(idx))) {
           const cr = await invoke('playlist.create', { name: `${label}: ${value}` });
           idx = cr && (cr.index != null ? cr.index : cr.playlist);
           if (idx == null) throw new Error('create');
@@ -14691,6 +14852,17 @@
       });
       onEvent('playback:stateChanged', (d) => {
         this.playing = d.state === 'playing';
+        this._pbState = d.state;
+        // 停止后重新播放：恢复被“停止复位”清掉的封面配色
+        if (d.state === 'playing' && this._colorReset) {
+          this._colorReset = false;
+          // 重新播放：封面配色渐入（与停止时的渐出同样的时长）
+          var _fi = this._colorFadeMs();
+          this._beginColorFade(_fi);
+          clearTimeout(this._colorFadeTimer);
+          this._colorFadeTimer = setTimeout(() => { this._endColorFade(false); }, _fi + 400);
+          try { this.refreshCover(); } catch (e) {}
+        }
         this.updatePlayBtn();
         this.updateCdState(d.state);
         this._updateNavHeader();
@@ -14698,6 +14870,18 @@
       onEvent('playback:stopped', () => {
         this._bioArtist = '';
         this._showBioState('empty');
+        // 停止（含播完）：频谱柱落回零，不停在半空
+        try {
+          var _z = this._specScale === 'weighted' ? 0 : -100;
+          this.spectrumData = new Array(this.spectrumBands).fill(_z);
+        } catch (e) {}
+        // 停止（不是暂停、也不是切下一首）：配色复原成刚打开主题时的样子。
+        // 切下一首时宿主也会先发“停止”再马上开始播放，所以稍等一下，确认状态仍是停止再复位。
+        var _self = this;
+        setTimeout(function() {
+          if (_self._pbState !== 'stopped' || _self.playing) return;
+          _self._fadeColorsToDefault();
+        }, 500);
       });
       onEvent('playback:volumeChanged', (d) => {
         if (this._volDragging || this._cbVolDragging) return;
@@ -15650,6 +15834,35 @@
         return cleaned;
       });
     },
+    // 列表保护：主题自己的“防删除”标记（按列表 GUID 存在本地设置里，与 foobar2000 的锁无关）。
+    // 被保护的列表在主题里不能删除、清空、移出曲目、剪切，也不会被“发送到当前列表 / 双击播放”替换。
+    _protGuids() {
+      try { return new Set(JSON.parse(localStorage.getItem('fp_pl_protect') || '[]')); } catch (e) { return new Set(); }
+    },
+    _protToggle(guid) {
+      if (!guid) return false;
+      var set = this._protGuids(), on;
+      if (set.has(guid)) { set.delete(guid); on = false; } else { set.add(guid); on = true; }
+      try { localStorage.setItem('fp_pl_protect', JSON.stringify(Array.from(set))); } catch (e) {}
+      return on;
+    },
+    async _isPlProtected(plIdx) {
+      try {
+        var set = this._protGuids();
+        if (!set.size) return false;
+        var arr = plListFrom(await invoke('playlist.getAll'));
+        for (var i = 0; i < arr.length; i++) {
+          if (String(arr[i].index) === String(plIdx)) return !!arr[i].guid && set.has(String(arr[i].guid));
+        }
+      } catch (e) {}
+      return false;
+    },
+    // 被保护则提示并返回 true（调用方直接中止）；msg 为完整提示文字，便于翻译
+    async _plProtBlock(plIdx, msg) {
+      if (!(await this._isPlProtected(plIdx))) return false;
+      toast(msg, 'error', 5000);
+      return true;
+    },
     _isPlLocked(plIdx) {
       return invoke('playlist.getAll').then(function(r) {
         var arr = plListFrom(r);
@@ -15820,6 +16033,61 @@
         },
       ];
     },
+    // 播放列表之间复制 / 移动曲目：内部剪贴板只存 { path, subsong }
+    _plClipKey(h) {
+      return String((h && h.path) || '').replace(/^file:\/{1,3}/i, '').replace(/\|subsong:\d+/i, '').replace(/\//g, '\\').toLowerCase() + '|' + (parseInt(h && h.subsong, 10) > 0 ? parseInt(h.subsong, 10) : 0);
+    },
+    async _plCopyTracks(isCut) {
+      var idxs = Object.keys(this._plSelected || {}).map(Number).filter(function(n) { return !isNaN(n); }).sort(function(a, b) { return a - b; });
+      if (!idxs.length) return;
+      var data = this._plTrackData || [];
+      var handles = [];
+      for (var i = 0; i < idxs.length; i++) {
+        var h = libRowToHandle(data[idxs[i]]);
+        if (h && h.path) handles.push(h);
+      }
+      if (!handles.length) return;
+      if (isCut) {
+        var lockedSrc = false;
+        try { lockedSrc = await this._isPlLocked(this.curPl); } catch (e) {}
+        if (lockedSrc) { toast('播放列表已锁定，无法剪切，可以用 Ctrl+C 复制', 'error'); return; }
+        if (await this._plProtBlock(this.curPl, '该列表已设保护，不能剪切，可以用 Ctrl+C 复制')) return;
+      }
+      this._plClip = { handles: handles, cut: !!isCut, pl: this.curPl };
+      toast(Tf(isCut ? '已剪切 {0} 首，到目标列表按 Ctrl+V 粘贴' : '已复制 {0} 首，到目标列表按 Ctrl+V 粘贴', handles.length), 'success');
+    },
+    async _plPasteTracks() {
+      var clip = this._plClip;
+      if (!clip || !clip.handles || !clip.handles.length) { toast('剪贴板里没有曲目，先选中曲目按 Ctrl+C', 'info'); return; }
+      var self = this, target = this.curPl;
+      try {
+        if (await this._isPlLocked(target)) { toast('智能列表锁定，无法添加', 'error'); return; }
+        var fields = ['path', 'absolutePath', 'subsong'];
+        var have = new Set();
+        var ex = await invoke('playlist.getTracks', { playlist: target, start: 0, count: 99999, fields: fields });
+        ((ex && ex.tracks) || []).forEach(function(r) { var h = libRowToHandle(r); if (h) have.add(self._plClipKey(h)); });
+        var seen = new Set(), add = [], dup = 0;
+        clip.handles.forEach(function(h) {
+          var key = self._plClipKey(h);
+          if (have.has(key) || seen.has(key)) { dup++; return; }
+          seen.add(key); add.push(h);
+        });
+        if (!add.length) { toast(Tf('这 {0} 首都已在当前列表里，没有粘贴', dup), 'warning'); return; }
+        var r = await invoke('playlist.addHandles', { playlist: target, handles: plainH(add) });
+        if (r && r.success === false) throw new Error(String(r.error || 'failed'));
+        if (clip.cut && clip.pl !== target) {
+          var keys = new Set(clip.handles.map(function(h) { return self._plClipKey(h); }));
+          var src = await invoke('playlist.getTracks', { playlist: clip.pl, start: 0, count: 99999, fields: fields });
+          var rm = [];
+          ((src && src.tracks) || []).forEach(function(row, i) { var h = libRowToHandle(row); if (h && keys.has(self._plClipKey(h))) rm.push(i); });
+          if (rm.length) await this._plRemoveTracks(clip.pl, rm);
+          this._plClip = null;
+        }
+        toast(dup ? Tf('已粘贴 {0} 首，跳过重复 {1} 首', add.length, dup) : Tf('已粘贴 {0} 首', add.length), dup ? 'warning' : 'success');
+      } catch (err) {
+        toast('粘贴失败', 'error');
+      }
+    },
     _sendHandlesToCurrentPlaylist(handles, replace) {
       handles = cleanAddHandles(handles);
       if (!handles.length) return;
@@ -15827,11 +16095,14 @@
       var chk = function(r) { if (r && r.success === false) throw new Error(String(r.error || 'failed')); return r; };
       self._isPlLocked(self.curPl).then(function(locked) {
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return; }
+        return (replace ? self._plProtBlock(self.curPl, '该列表已设保护，不能替换内容，可改用“添加到当前播放列表”') : Promise.resolve(false)).then(function(blocked) {
+        if (blocked) return;
         var p = replace ? invoke('playlist.clear').then(chk) : Promise.resolve();
         return p.then(function() { return invoke('playlist.addHandles', { handles: plainH(handles) }); }).then(chk).then(function() {
           self._goToPlaylist(!replace);   // 添加：留在媒体库，方便继续选；发送（替换）：转到播放列表
           toast(replace ? '已发送到当前播放列表' : '已添加到当前播放列表', 'success');
           if (replace) { self._warnIfShort(self.curPl, handles); self._hintIfUnread(self.curPl); }
+        });
         });
       }).catch(function() { toast('添加到播放列表失败', 'error'); });
     },
@@ -15960,9 +16231,16 @@
             if (isPlaylistSel) {
               var itemWrap = document.createElement('span');
               itemWrap.className = 'cs-item-name';
-              itemWrap.textContent = cleanLabel(opt.textContent);
+              itemWrap.textContent = cleanLabel(opt.textContent).replace(/^⚡\s*/, '');   // ⚡ 与锁都改成悬挂在名字左侧的标记，名字本身在所有行里对齐
               item.appendChild(itemWrap);
-              if (!isBuffer) {
+              var itemGuid = opt.getAttribute('data-guid') || '';
+              var itemProt = !!itemGuid && !isBuffer && App._protGuids().has(itemGuid);
+              // 标记（智能列表 ⚡、已保护 🔒）悬挂在名字左侧的留白里，不挤占名字的位置
+              var marksHtml = '';
+              if ((opt.textContent || '').indexOf('⚡') >= 0) marksHtml += '<span class="pl-mark">⚡</span>';
+              if (itemProt) marksHtml += '<span class="pl-mark"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS.lock || '') + '</svg></span>';
+              if (marksHtml) item.insertAdjacentHTML('afterbegin', '<span class="pl-marks' + ((marksHtml.match(/pl-mark"/g) || []).length > 1 ? ' two' : '') + '">' + marksHtml + '</span>');
+              if (!isBuffer && !itemProt) {
                 var itemDel = document.createElement('button');
                 itemDel.className = 'pl-item-del';
                 itemDel.type = 'button';
@@ -16087,7 +16365,7 @@
       }
 
       var self = this;
-      invoke('tray.create', { tooltip: 'foobar2000 - FPrism WUI Cloud' }).catch(function() {});
+      invoke('tray.create', { tooltip: 'foobar2000' }).catch(function() {});
       invoke('tray.setCloseToTray', { enabled: false }).catch(function() {});
       invoke('tray.setMinimizeToTray', { enabled: false }).catch(function() {});
 
@@ -16103,9 +16381,32 @@
       });
 
       this._trayClickUnsub = onEvent('tray:click', function(d) {
-        if (d && d.button === 0) {
-          invoke('window.focus').catch(function() {});
-        }
+        // 左键（不同版本的插件可能给 0、'left' 或不带 button 字段）：已最小化就还原，否则最小化
+        var b = d && d.button;
+        if (b !== undefined && b !== null && b !== 0 && b !== 'left') return;
+        var focusOnly = function() { invoke('window.focus').catch(function() {}); };
+        var isMin = function(r) { return !!(r && (r.minimized === true || r.isMinimized === true)); };
+        invoke('window.isMinimized').then(function(r) {
+          if (isMin(r)) {
+            if (self._miniPlayerId) return;   // 迷你窗开着：还原交给迷你窗（它的页面不会被挂起）；主页面只负责“最小化”
+            invoke('window.restore').then(focusOnly).catch(function() { console.warn('[tray] window.restore failed'); focusOnly(); });
+          } else {
+            // 迷你窗刚替我们还原过主窗口（它在启动还原前把时间戳写进配置目录的小文件里；迷你窗是独立 profile，不能共用 localStorage）：
+            // 这次点击已经处理完，别再把它最小化回去
+            var doMin = function() { invoke('window.minimize').catch(function() { console.warn('[tray] window.minimize failed'); }); };
+            if (!self._miniPlayerId) { doMin(); return; }
+            invoke('misc.getProfilePath').then(function(pr) {
+              var prof = String((pr && (pr.path || pr.value || pr.profilePath)) || '').replace(/[\\\/]+$/, '');
+              if (!prof) { doMin(); return; }
+              return invoke('file.read', { path: prof + '\\wsh-data\\tray-restore.ts' }).then(function(fr) {
+                var txt = (fr && typeof fr === 'object') ? (fr.content || '') : (typeof fr === 'string' ? fr : '');
+                var st = parseInt(String(txt).trim(), 10) || 0;
+                if (Date.now() - st < 600) return;
+                doMin();
+              }).catch(doMin);
+            }).catch(doMin);
+          }
+        }).catch(function(err) { console.warn('[tray] window.isMinimized failed', err); focusOnly(); });
       });
 
       this._trayPopupUnsub = onEvent('window:popupClosed', function(d) {
@@ -16122,7 +16423,7 @@
         if (!tr) return;
         var artist = tr.artist || '';
         var title = tr.title || '';
-        var tip = (artist && title) ? ('♪ ' + artist + ' - ' + title) : ('♪ ' + (title || artist || 'FPrism WUI Cloud'));
+        var tip = (artist && title) ? ('♪ ' + artist + ' - ' + title) : (title || artist ? '♪ ' + (title || artist) : 'foobar2000');
         invoke('tray.setTooltip', { tooltip: tip }).catch(function() {});
       });
     },

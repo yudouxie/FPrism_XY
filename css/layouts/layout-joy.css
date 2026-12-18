@@ -214,35 +214,20 @@
 #view-nowplaying[data-layout="joy"] #playback-controls #btnPlay { font-size: clamp(26px, 3vh, 32px); width: clamp(44px, 5vh, 56px); height: clamp(44px, 5vh, 56px); }
 #view-nowplaying[data-layout="joy"] #playback-controls #btnPlay:hover { box-shadow: 0 0 20px var(--accent-glow); }
 
-/* ---- 经典布局：进度 + 控制键 + 音量 同一行（总宽近似封面+CD），
-        左右两列等宽（1fr），控制键始终处于整行水平正中 ---- */
+/* ---- 控制键：进度 / 音量已搬进山脉面板，这里只剩控制键；用 flex 居中，
+        信息区比控制键窄时也向两侧等量溢出，不会被挤向右 ---- */
 #view-nowplaying[data-layout="joy"] #volumeText { font-size: var(--ctrl-num-size); }
 #view-nowplaying[data-layout="joy"] #btnMute { font-size: clamp(16px, 1.8vh, 18px); }
 #view-nowplaying[data-layout="joy"] .np-transport {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "progress controls volume";
+  display: flex;
+  justify-content: center;
   align-items: center;
-  column-gap: 10px;
   width: 100%;
-  max-width: none;
-}
-#view-nowplaying[data-layout="joy"] .np-transport #progress-area {
-  grid-area: progress;
-  width: 100%;
-  min-width: 0;
   max-width: none;
 }
 #view-nowplaying[data-layout="joy"] .np-transport #playback-controls {
-  grid-area: controls;
-  justify-self: center;
+  flex: none;
   gap: 8px;
-}
-#view-nowplaying[data-layout="joy"] .np-transport #volume-area {
-  grid-area: volume;
-  justify-self: end;
-  width: clamp(86px, 13cqw, 130px);
-  max-width: none;
 }
 
 /* ---- 经典布局：下方频谱替换为自绘 VU 表 ---- */
@@ -262,13 +247,6 @@
   }
   #view-nowplaying[data-layout="joy"] .np-info-area {
     gap: 1.6vh;            
-  }
-  #view-nowplaying[data-layout="joy"] .np-transport {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "controls controls"
-      "progress volume";
-    row-gap: 6px;
   }
   /* 竖向/窄窗口：音量收为单喇叭，置于进度条右侧，悬停向上展开竖条（同布局3） */
   #view-nowplaying[data-layout="joy"] .np-transport #volume-area {

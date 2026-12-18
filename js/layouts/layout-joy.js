@@ -690,7 +690,12 @@
       if (nv >= S.peak[i]) { S.peak[i] = nv; S.peakT[i] = now; }
       else if (now - S.peakT[i] > 450) { S.peak[i] = Math.max(nv, S.peak[i] - 0.0016 * dt); anyMove = true; }
     }
-    if ((live || S.histCount) && now - S.lastPush >= S.pushMs && (live || anyMove)) { S.lastPush = now; pushRow(); S.dirty = true; }
+    // 停止后让山脉“走完”：电平落到零之后继续推空行，直到整座山都滚出去（暂停仍保持原样，停在原处）
+    var drain = !live && S.stopped && S.histCount && (S.flatPush || 0) < ROWS;
+    if ((live || S.histCount) && now - S.lastPush >= S.pushMs && (live || anyMove || drain)) {
+      S.lastPush = now; pushRow(); S.dirty = true;
+      if (live || anyMove || !S.stopped) S.flatPush = 0; else S.flatPush = (S.flatPush || 0) + 1;
+    }
     if (anyMove || S.dirty || live) {
       drawTerrain(); drawBands(dt);
     }
@@ -823,11 +828,15 @@
     add('playback:time', function (d) { if (d && d.position != null) { S.pos = d.position; S.posAt = performance.now(); } });
     add('playback:seeked', function (d) { if (d && d.position != null) { S.pos = d.position; S.posAt = performance.now(); } });
     add('playback:trackChanged', function () { if (M.on) meterReset(); S.pos = 0; S.posAt = performance.now(); syncTrack(); });
-    add('playback:stopped', function () { S.playing = false; S.pos = 0; S.dur = S.dur; });
+    add('playback:stopped', function () {
+      S.playing = false; S.stopped = true; S.flatPush = 0; S.pos = 0; S.dur = S.dur;
+      // 停止：指标（响度、峰值、动态、相关度、宽度、平衡）稍等片刻后清零；切下一首时宿主也会先发“停止”，所以先确认仍是停止状态
+      setTimeout(function () { if (S.stopped && !S.playing && M.on) meterReset(); }, 700);
+    });
     add('playback:paused', function () { S.playing = false; });
-    add('playback:resumed', function () { S.playing = true; S.posAt = performance.now(); });
-    add('playback:started', function () { S.playing = true; S.posAt = performance.now(); });
-    add('playback:stateChanged', function (d) { if (d && d.state) { S.playing = d.state === 'playing'; S.posAt = performance.now(); } });
+    add('playback:resumed', function () { S.playing = true; S.stopped = false; S.posAt = performance.now(); });
+    add('playback:started', function () { S.playing = true; S.stopped = false; S.posAt = performance.now(); });
+    add('playback:stateChanged', function (d) { if (d && d.state) { S.playing = d.state === 'playing'; if (S.playing) S.stopped = false; else if (d.state === 'stopped') { S.stopped = true; S.flatPush = 0; } S.posAt = performance.now(); } });
   }
 
 
@@ -1021,7 +1030,13 @@
     if (!M.on) return;
     M.timer = setTimeout(meterTick, 33);
     if (M.busy || document.hidden) return;
-    if (!S.playing) { meterUI(performance.now()); return; }
+    if (!S.playing) {
+      if (S.stopped) {                       // 停止后：立体声相位图逐帧褪去
+        var gc = $('#joy-gonio');
+        if (gc && gc.width) { var gx = gc.getContext('2d'); gx.globalCompositeOperation = 'destination-out'; gx.fillStyle = 'rgba(0,0,0,0.2)'; gx.fillRect(0, 0, gc.width, gc.height); gx.globalCompositeOperation = 'source-over'; }
+      }
+      meterUI(performance.now()); return;
+    }
     M.busy = true;
     inv('audio.getWaveform', { duration: 0.03, signed: true, channels: 'stereo', points: 1440 }).then(function (r) {
       M.busy = false;

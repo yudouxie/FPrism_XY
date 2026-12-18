@@ -1,6 +1,19 @@
 Upgrade Log:
 
 
+FPrism_XY v1.77 (2026-12-18)
+修复山脉视图“上下”布局下，窗口缩小（变矮）时播放控制按钮偏向右侧、没有一直居中的问题；
+修复功能简介页里图标没有对齐、偏低的问题；
+新增播放列表之间复制曲目：在播放列表里选中曲目后按 Ctrl+C（复制）或 Ctrl+X（剪切），切到另一个列表按 Ctrl+V 粘贴，已存在的曲目自动跳过并提示；右键菜单也有对应的三项；锁定的列表和被保护的列表不能剪切；
+调整播放列表右键菜单：“移出列表”移到第二位；foobar2000 原生的“复制”改名为“复制文件到剪贴板”，与主题的“复制曲目”区分；
+新增“保护列表”：播放列表工具栏“新建”左边的锁按钮，点击即可保护当前列表（再点取消），保护后不能删除、清空、移出曲目、剪切，也不会被“发送到当前列表 / 双击播放”替换；下拉列表里受保护的列表带锁；智能列表的 ⚡ 与锁一样挂在名字左侧，所有列表的名字对齐；
+新增停止、播放、切歌时的收尾动画：频谱和山脉平滑回落，主题色和背景渐变过渡；
+新增系统托盘图标左键单击切换“还原 / 最小化”（迷你播放器模式下也能正常使用），托盘提示文字改为 foobar2000；
+底部控制栏的频谱在鼠标靠近播放控制按钮时自动收拢让位；
+媒体库搜索框的提示下拉现在可以按 Esc 收起；
+设置里新增“靠近屏幕边缘时窗口自动吸附”（默认开启，主窗口和迷你播放器都适用）；
+曲目搜索页的使用技巧与语法提示去掉了前面的问号。
+
 FPrism_XY v1.76 (2026-12-17)
 修复搜索或过滤状态下，文件夹视图里展开的曲目顺序错乱（如 01、10、11、02……）的问题，并让发送到列表时的碟号、曲号按数字排序；
 媒体库和播放列表在搜索状态下点“定位”，如果正在播放的曲目不在搜索结果里（或不在“全部”处设的过滤条件内），现在会自动清除搜索 / 过滤条件、恢复完整列表再定位，并给出提示（清除的搜索词仍保留在“最近三次”里）；
@@ -132,6 +145,20 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.77 (2026-12-18)
+
+Fixed the playback control buttons drifting to the right instead of staying centred when the window is made shorter in the mountain view's top-bottom layout.
+Fixed the misaligned (too low) icons on the feature-introduction page.
+Added copying tracks between playlists: select tracks in a playlist and press Ctrl+C (copy) or Ctrl+X (cut), then press Ctrl+V in another playlist; tracks already there are skipped, with a notice. The context menu has matching items. Locked and protected playlists cannot be cut from.
+Adjusted the playlist context menu: "Remove from list" is now second, and the native foobar2000 "Copy" is renamed "Copy files to clipboard" to tell it apart from the theme's track copy.
+Added playlist protection: a lock button left of "New" in the playlist toolbar protects the current list (click again to unprotect). A protected list cannot be deleted, cleared, have tracks removed or cut, and is not replaced by "send to current list" or double-click play. Protected lists show a lock in the dropdown; the ⚡ of smart playlists now hangs to the left of the name in the same way, so all names line up.
+Added a finishing animation on stop, play and track change: the spectrum and mountains settle smoothly and the theme colour and background cross-fade.
+A left click on the system tray icon now toggles restore / minimise (also working in mini-player mode), and the tray tooltip now reads foobar2000.
+The spectrum in the bottom control bar now moves aside when the mouse approaches the playback buttons.
+The hint dropdown of the library search box can now be closed with Esc.
+Added a setting "Snap windows to screen edges" (on by default; applies to the main window and the mini player).
+Removed the question mark in front of the tips and syntax hint on the track search page.
 
 FPrism_XY v1.76 (2026-12-17)
 

@@ -19,7 +19,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=244">
+<link rel="stylesheet" href="css/style.css?v=253">
 
 
 <link rel="stylesheet" href="css/layouts/layout-classic.css?v=35">
@@ -30,7 +30,7 @@
 
 <link rel="stylesheet" href="css/layouts/layout-spectrum.css?v=5">
 <link rel="stylesheet" href="css/layouts/layout-minimal.css?v=6">
-<link rel="stylesheet" href="css/layouts/layout-joy.css?v=46">
+<link rel="stylesheet" href="css/layouts/layout-joy.css?v=47">
 
 </head>
 <body>
@@ -350,6 +350,7 @@
         <h2 data-i18n="播放列表">播放列表</h2>
         <div class="pl-list-switch">
           <select id="playlistSelect" title="切换播放列表"></select>
+          <button id="btnPlProtect" class="tool-btn" data-tip="保护此列表（防删除、防清空）"><span class="svg-icon" data-icon="lock"></span></button>
           <button id="btnNewPlaylist" class="tool-btn" data-tip="新建列表">+</button>
           <button id="btnDeletePlaylist" class="tool-btn" data-tip="删除列表">×</button>
           <button id="btnRenamePlaylist" class="tool-btn" data-tip="重命名列表"><span class="svg-icon" data-icon="edit"></span></button>
@@ -460,7 +461,7 @@
         <div class="search-wrap">
           <div class="search-row">
           <div id="searchUsageHint" class="search-hint sh-usage">
-            <span class="sh-toggle" data-i18n="? 使用提示">? 使用提示</span>
+            <span class="sh-toggle" data-i18n="使用提示">使用提示</span>
             <div class="sh-body" style="display:none">
               <div class="sh-title" data-i18n="两种搜索的区别">两种搜索的区别</div>
               <div class="sh-item"><b data-i18n="曲目搜索（左边栏“搜索”）">曲目搜索（左边栏“搜索”）</b><br><span data-i18n="向媒体库发起一次查询，结果是平铺的曲目清单，可勾选、全选；双击或点 ▶ 会把该曲目插到播放队列最前并播放。支持 foobar2000 查询语法。">向媒体库发起一次查询，结果是平铺的曲目清单，可勾选、全选；双击或点 ▶ 会把该曲目插到播放队列最前并播放。支持 foobar2000 查询语法。</span></div>
@@ -469,7 +470,7 @@
             </div>
           </div>
           <div id="searchHint" class="search-hint">
-            <span class="sh-toggle" title="查看搜索语法" data-i18n-title="查看搜索语法">? 语法提示</span>
+            <span class="sh-toggle" title="查看搜索语法" data-i18n-title="查看搜索语法">语法提示</span>
             <div class="sh-body" style="display:none">
               <div class="sh-title">搜索技巧（支持 foobar2000 查询语法）</div>
               <div class="sh-item"><b>直接输入</b>：<code>周杰伦</code> → 自动匹配歌手 / 专辑 / 歌名</div>
@@ -558,7 +559,7 @@
           <div class="about-group">
             <h3 data-i18n="主题信息">主题信息</h3>
             <div id="themeInfo"><div class="sysinfo-about">
-              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.76]</span></p>
+              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.77]</span></p>
               <p class="sysinfo-copy">@yudouxie + AI</p>
               <p class="sysinfo-links">foo_ui_webview2 2.3.0 or above</p>
             </div></div>
@@ -651,6 +652,7 @@
             </select>
           </label>
           <label><input type="checkbox" id="chkUseTray"> 使用系统托盘</label>
+          <label><input type="checkbox" id="chkWinSnap" checked> 靠近屏幕边缘时窗口自动吸附（主窗口、迷你播放器）</label>
           <label><input type="checkbox" id="chkEnableVideo" checked> 使用视频播放功能</label>
           <label><input type="checkbox" id="chkEnableLyricFloat" checked> 使用悬浮歌词</label>
           <label><input type="checkbox" id="chkEnableLyricFull" checked> 使用桌面歌词</label>
@@ -937,9 +939,9 @@
 <script src="js/foo-webview-sdk/bridge.global.js?v=201"></script>
 
 <script src="js/ui-scale.js?v=7"></script>
-<script src="js/icons.js?v=7"></script>
+<script src="js/icons.js?v=9"></script>
 
-<script src="js/i18n.js?v=126"></script>
+<script src="js/i18n.js?v=136"></script>
 <script src="js/i18n-ru.js?v=9"></script>
 <script src="js/i18n-de.js?v=8"></script>
 <script src="js/i18n-fr.js?v=7"></script>
@@ -951,7 +953,8 @@
 <script src="js/i18n-tr.js?v=1"></script>
 <script src="js/ncm-loader.js?v=1"></script>
 
-<script src="js/app.js?v=631"></script>
+<script src="js/win-snap.js?v=1"></script>
+<script src="js/app.js?v=658"></script>
 
 
 <script src="js/auto-lyrics.js?v=48"></script>
@@ -987,7 +990,7 @@
 <script src="js/layouts/fly-lyrics.js?v=14"></script>
 
 
-<script src="js/layouts/layout-joy.js?v=74"></script>
+<script src="js/layouts/layout-joy.js?v=76"></script>
 
 <script src="js/vu-meter.js?v=8"></script>
 

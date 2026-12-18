@@ -289,6 +289,11 @@ body {
   will-change: opacity;
 }
 #bg-blur.show { opacity: 0.35; }
+
+/* 停止后配色渐变复原：把强调色注册成可过渡的颜色，只在 html.accent-fade 期间才有过渡，平时换色仍是瞬间 */
+@property --accent-primary { syntax: '<color>'; inherits: true; initial-value: #e94560; }
+@property --accent-glow { syntax: '<color>'; inherits: true; initial-value: rgba(233, 69, 96, 0.3); }
+html.accent-fade { transition: --accent-primary var(--accent-fade-ms, 1s) ease, --accent-glow var(--accent-fade-ms, 1s) ease; }
 #bg-blend {
   position: absolute;
   top: 0; left: 0;
@@ -3487,7 +3492,6 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
 }
 /* 功能简介：图标固定在左边，文字和括号里的说明作为一整段在右边自然换行（窗口窄时不会把说明挤成单独一列） */
 .about-features li { align-items: flex-start; }
-.about-features .ab-icon { top: 3px; }
 .about-features .ab-text { flex: 1; min-width: 0; line-height: 1.5; }
 /* 快捷键分组：组与组之间多留一点空隙（界面 / 列表 / 播放） */
 .about-shortcuts li.sc-gap {
@@ -3757,6 +3761,14 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* ⚡（智能列表）与锁（已保护）悬挂在名字左侧的内边距里：名字在所有行里左对齐，标记向左“突出”一格 */
+.custom-select-item.custom-select-pl { position: relative; --pl-pad: 16px; }
+.view-toolbar .custom-select-panel .custom-select-item.custom-select-pl { --pl-pad: 20px; }
+.custom-select-item.custom-select-pl .pl-marks { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--pl-pad) - 3px); display: flex; align-items: center; justify-content: flex-end; gap: 2px; pointer-events: none; opacity: 0.85; }
+.custom-select-item.custom-select-pl .pl-mark { display: block; flex: none; line-height: 1; font-size: 0.92em; }
+.custom-select-item.custom-select-pl .pl-mark svg { display: block; width: 1em; height: 1em; fill: currentColor; }
+.custom-select-item.custom-select-pl .pl-marks.two { flex-direction: column; gap: 0; }
+.custom-select-item.custom-select-pl .pl-marks.two .pl-mark { font-size: 0.7em; }
 .custom-select-item.custom-select-pl .pl-item-del {
   flex: 0 0 auto;
   width: 20px;
@@ -4445,7 +4457,7 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .search-row .search-box { min-width: 110px; }
 .search-row #searchInput { min-width: 60px; }
 .search-row.sr-compact .search-hint .sh-toggle { font-size: 0; padding: 0; width: 28px; text-align: center; }
-.search-row.sr-compact .search-hint .sh-toggle::before { content: '?'; font-size: 13px; }
+.search-row.sr-compact .search-hint .sh-toggle::before { content: 'i'; display: inline-block; box-sizing: border-box; width: 15px; height: 15px; line-height: 12px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 700; font-style: italic; font-family: Georgia, serif; text-align: center; vertical-align: middle; }
 
 /* 曲目搜索表格：窄窗口时按优先级隐藏次要列 */
 #view-search.sr-hide-filename [data-col="filename"] { display: none; }

@@ -527,6 +527,9 @@
 /* 纵向、窗口矮到指标框被收起时：频谱补上指标框让出的空间 */
 #view-nowplaying[data-layout="joy"]:not([data-joy-info="1"]):not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-plot { height: calc(clamp(54px, 9vh, 96px) + clamp(104px, 15vh, 150px)); }
 #view-nowplaying[data-layout="joy"]:not([data-joy-info="1"]):not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .np-main { padding-bottom: calc(clamp(150px, 25vh, 240px) + clamp(104px, 15vh, 150px)); }
+/* 指标框隐藏时：只把进度条下移（纯视觉平移，不改频谱和其它元素的位置），让它与音量条的距离收到原来的 1/3。
+   原来进度条到音量条约为 频谱高度 P + 40px，下移 2/3 即 (P + 40px) × 2/3。 */
+#view-nowplaying[data-layout="joy"]:not([data-joy-info="1"]):not([data-joy-orient="horizontal"]):not([data-joy-orient="reverse"]) .joy-prog { transform: translateY(calc((clamp(54px, 9vh, 96px) + clamp(104px, 15vh, 150px) + 40px) * 2 / 3)); }
 
 /* 调整窗口时的平滑：位移类变换带一点缓动，指标行出现时淡入 */
 #view-nowplaying[data-layout="joy"] .np-main, #view-nowplaying[data-layout="joy"] .np-info-area, #view-nowplaying[data-layout="joy"] #cover-art { transition: transform .16s ease-out; }

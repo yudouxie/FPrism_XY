@@ -8,7 +8,7 @@ FPrism_XY v1.79 (2026-12-19)
 新增播放列表下拉框排序：默认播放列表永远排最前，其余按名称排序（数字按大小比）；
 新增快捷键 Ctrl+→ / Ctrl+←：按播放列表页当前的分组方式（专辑 / 艺术家 / 专辑艺术家 / 文件夹）和所见顺序，跳到下一组 / 上一组的第一首并播放；
 调整系统托盘：菜单为 停播 / 上一首 / 下一首 / 播放-暂停 / 返回主界面 / 退出，配色和透明度跟随主题；悬停提示未播放时显示 foobar2000，播放或暂停时显示曲目标题（没有标题则用文件名）；
-移除迷你播放器（侧栏入口与托盘里的迷你选项一并去掉）。
+移除鸡肋迷你播放器及相关代码。
 
 FPrism_XY v1.78 (2026-12-19)
 修复右键菜单与主菜单的二级子菜单行距偏松、与一级菜单不一致的问题；
@@ -174,7 +174,7 @@ Added: the default playlist cannot be locked (a notice is shown when you click t
 Added playlist drop-down sorting: the default playlist always comes first, the rest are sorted by name (numbers compare by value).
 Added shortcuts Ctrl+Right / Ctrl+Left: jump to the first track of the next / previous group and play it, following the playlist page's current grouping (album / artist / album artist / folder) and the order you see.
 Adjusted the system tray: the menu is Stop / Previous / Next / Play-Pause / Back to main window / Exit, with colours and transparency following the theme; the hover text shows foobar2000 when not playing, and the track title (or file name when there is no title) while playing or paused.
-Removed the mini player (its sidebar entry and tray options are gone too).
+Removed the "useful" mini player and related code.
 
 FPrism_XY v1.78 (2026-12-19)
 

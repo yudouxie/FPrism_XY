@@ -1,6 +1,15 @@
 Upgrade Log:
 
 
+FPrism_XY v1.79 (2026-12-19)
+修复从系统菜单“打开”一批文件会覆盖受保护列表的问题：打开类命令现在统一送到“默认播放列表”（没有则自动新建）；“添加文件 / 文件夹 / 位置”在当前列表受保护时只提示、不执行；
+修复播放视图顶部的工具按钮平时太淡、不易发现的问题（只加深颜色，不加外框），山脉视图左上的按钮同样统一；右上角布局小圆点现在在高亮圆圈里居中；
+新增“默认播放列表”不能上锁（点锁按钮时给出提示）；
+新增播放列表下拉框排序：默认播放列表永远排最前，其余按名称排序（数字按大小比）；
+新增快捷键 Ctrl+→ / Ctrl+←：按播放列表页当前的分组方式（专辑 / 艺术家 / 专辑艺术家 / 文件夹）和所见顺序，跳到下一组 / 上一组的第一首并播放；
+调整系统托盘：菜单为 停播 / 上一首 / 下一首 / 播放-暂停 / 返回主界面 / 退出，配色和透明度跟随主题；悬停提示未播放时显示 foobar2000，播放或暂停时显示曲目标题（没有标题则用文件名）；
+移除迷你播放器（侧栏入口与托盘里的迷你选项一并去掉）。
+
 FPrism_XY v1.78 (2026-12-19)
 修复右键菜单与主菜单的二级子菜单行距偏松、与一级菜单不一致的问题；
 修复主菜单不显示可用状态的问题：没有选中曲目时，“编辑”里的“Selection...”现在与 foobar2000 原生一样显示为灰色，选中后才变成可展开的子菜单；
@@ -156,6 +165,16 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.79 (2026-12-19)
+
+Fixed "Open" files from the system menu overwriting a protected playlist: open-type commands now always go to the "Default playlist" (created if missing); "Add files / folder / location" only shows a notice and does nothing when the current playlist is protected.
+Fixed the tool buttons at the top of the playback view being too faint to notice (only the colour is stronger, no outline), with the mountain view's top-left buttons unified; the layout dots at the top right are now centred inside their highlight circle.
+Added: the default playlist cannot be locked (a notice is shown when you click the lock button).
+Added playlist drop-down sorting: the default playlist always comes first, the rest are sorted by name (numbers compare by value).
+Added shortcuts Ctrl+Right / Ctrl+Left: jump to the first track of the next / previous group and play it, following the playlist page's current grouping (album / artist / album artist / folder) and the order you see.
+Adjusted the system tray: the menu is Stop / Previous / Next / Play-Pause / Back to main window / Exit, with colours and transparency following the theme; the hover text shows foobar2000 when not playing, and the track title (or file name when there is no title) while playing or paused.
+Removed the mini player (its sidebar entry and tray options are gone too).
 
 FPrism_XY v1.78 (2026-12-19)
 

@@ -4407,6 +4407,43 @@ body.np-tools-autohide #view-nowplaying.np-tools-show #cd-toggle-disc {
   opacity: 1 !important;
 }
 
+/* 布局圆点：原来是文字符号 ●，字形在行框里不居中，放进高亮圆圈会偏。改用 CSS 画的圆点，正好在圆圈正中 */
+.np-layout-dot { font-size: 0; }
+.np-layout-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 播放页小工具平时隐藏，显示出来时要醒目：不加底板和边框，只把颜色加重（主文字色），选中的用强调色。
+   山脉页左上角的工具（排布 / 分段 / LED 等）用同一套 */
+body.np-tools-autohide #view-nowplaying .np-layout-dot,
+body.np-tools-autohide #view-nowplaying #lyrics-tools .bio-mode-btn,
+body.np-tools-autohide #view-nowplaying .cd-toggle,
+body.np-tools-autohide #view-nowplaying .cd-pos-btn,
+body.np-tools-autohide #view-nowplaying #joy-tools button {
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+body.np-tools-autohide #view-nowplaying .np-layout-dot:hover,
+body.np-tools-autohide #view-nowplaying #lyrics-tools .bio-mode-btn:hover,
+body.np-tools-autohide #view-nowplaying .cd-toggle:hover,
+body.np-tools-autohide #view-nowplaying .cd-pos-btn:hover,
+body.np-tools-autohide #view-nowplaying #joy-tools button:hover {
+  opacity: 1;
+  color: var(--accent-primary);
+}
+body.np-tools-autohide #view-nowplaying .np-layout-dot.active,
+body.np-tools-autohide #view-nowplaying #lyrics-tools .bio-mode-btn.active,
+body.np-tools-autohide #view-nowplaying .cd-toggle.active,
+body.np-tools-autohide #view-nowplaying .cd-pos-btn.active,
+body.np-tools-autohide #view-nowplaying #joy-tools button.on {
+  opacity: 1;
+  color: var(--accent-primary);
+}
+
 /* 设置：隐藏滚动条（仍可滚轮/触控滚动） */
 html.hide-scrollbar, html.hide-scrollbar *, body.hide-scrollbar, body.hide-scrollbar * { scrollbar-width: none !important; }
 html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar, body.hide-scrollbar::-webkit-scrollbar, body.hide-scrollbar *::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none; }

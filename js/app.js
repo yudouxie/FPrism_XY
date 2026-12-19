@@ -246,8 +246,7 @@
     }
     this._flushing = true;
     this._pendingFlush = false;
-    var content = JSON.stringify(this._data, null, 2);
-    invoke('file.write', { path: this._path, content: content })
+    invoke('file.write', { path: self._path, content: JSON.stringify(self._data, null, 2) })
       .catch(function(e) {
       })
       .then(function() {
@@ -1715,6 +1714,7 @@
           const arr = plListFrom(await invoke('playlist.getAll'));
           const cur = arr.find(p => String(p.index) === String(this.curPl));
           if (!cur || !cur.guid || this._isBufferPlName(cur.name)) return;
+          if (this._isDefaultPlName(cur.name)) { toast(T('默认播放列表不能上锁'), 'error', 4000); return; }
           const on = this._protToggle(String(cur.guid));
           toast(on ? '已设为保护列表' : '已取消保护', 'success');
           this._updateProtBtn(arr);
@@ -2119,6 +2119,7 @@
         root.style.setProperty('--bg-alpha', String(ba));
         var cardAlpha = Math.max(0.15, ba * 0.3);
         root.style.setProperty('--bg-card-alpha', String(cardAlpha));
+        this._scheduleTrayMenu();
       };
       this._applyBrightness = applyBrightness;
 
@@ -3202,6 +3203,7 @@
       this._refreshCustomSelect($('#selTheme'));
       if (prev !== name) this._loadThemeProfile(name);
       if (this._applyBrightness) this._applyBrightness();
+      this._scheduleTrayMenu();
     },
     applyBarMode() {
       var activeView = $('.view.active');
@@ -3371,7 +3373,10 @@
               if (cmd) {
                 var params = { guid: cmd.guid };
                 if (cmd.subGuid) params.subGuid = cmd.subGuid;
-                invoke('discovery.executeMainMenuCommand', params).catch(function() {});
+                App._guardProtectedMenuCmd(it.raw || it.label).then(function(blocked) {
+                  if (blocked) return;
+                  invoke('discovery.executeMainMenuCommand', params).catch(function() {});
+                });
               } else {
                 toast(Tf('未找到对应命令：{0}', label), 'warn');
               }
@@ -3767,6 +3772,7 @@
         root.style.removeProperty(rgbVar);
         try { window.localStorage.removeItem('fb2k_accent_hue'); window.localStorage.removeItem('fb2k_accent_hex'); } catch (e) {}
       }
+      this._scheduleTrayMenu();
     },
     // 频谱是否应为中性灰：强调色中性，且（基调色叠加没开，或基调颜色也中性）。
     // 容差：RGB 三通道最大值与最小值之差 ≤ 3%（8/255）
@@ -7093,8 +7099,8 @@
           return;
         }
         if (e.code === 'Space') { e.preventDefault(); this.togglePlay(); }
-        if (e.code === 'ArrowRight') { this._nextTrack(); }
-        if (e.code === 'ArrowLeft') { this._prevTrack(); }
+        if (e.code === 'ArrowRight') { if (e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); this._nextGroup(); } else this._nextTrack(); }
+        if (e.code === 'ArrowLeft') { if (e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); this._prevGroup(); } else this._prevTrack(); }
         if (e.code === 'ArrowUp') { e.preventDefault(); this.vol = Math.min(100, this.vol + 2); this.updVol(); invoke('playback.setVolume', { volume: this.volToApi(this.vol) }).catch(() => {}); }
         if (e.code === 'ArrowDown') { e.preventDefault(); this.vol = Math.max(0, this.vol - 2); this.updVol(); invoke('playback.setVolume', { volume: this.volToApi(this.vol) }).catch(() => {}); }
       });
@@ -7229,10 +7235,6 @@
     _isBufferPlName(name) {
       return /webview.*buffer|^buffer$|jitqueue|jit.*queue|流媒体/i.test(String(name == null ? '' : name).trim());
     },
-    _isDefaultPlName(name) {
-      var n = String(name == null ? '' : name).replace(/[⚡🔒\s\uFFFD]+$/g, '').trim();
-      return n === '默认列表' || n.toLowerCase() === 'default';
-    },
     _isBufferPlIndex(index) {
       return invoke('playlist.getTracks', { playlist: index, start: 0, count: 8 })
         .then(function(r) {
@@ -7284,6 +7286,74 @@
     _nextTrack() {
       try { if (window.ncmNext && window.ncmNext()) return; } catch (e) {}
       invoke('playback.next').catch(() => {});
+    },
+    // 下一组 / 上一组：按播放列表页当前的“分组方式”（专辑 / 艺术家 / 专辑艺术家 / 文件夹）和显示顺序，
+    // 跳到相邻一组的第一首并播放。dir = 1 下一组，-1 上一组。
+    // 列表视图里显示的就是正在播放的列表时，用页面记下的显示顺序；否则按列表本身的顺序、同样的分组规则去找。
+    // 不切视图、不抢前台：播放起来后各视图会照常跟随当前曲目
+    _nextGroup() { return this._jumpGroup(1); },
+    _prevGroup() { return this._jumpGroup(-1); },
+    async _jumpGroup(dir) {
+      if (this._currentView === 'ncm') return;
+      var edge = dir > 0 ? '已是最后一组' : '已是第一组';
+      try {
+        var r = await invoke('playback.getCurrentTrackIndex');
+        if (!r || r.found !== true || r.playlist == null || r.index == null) { toast(T('当前播放的曲目不在任何列表里'), 'info'); return; }
+        var pl = Number(r.playlist), at = Number(r.index);
+        // 1) 列表视图里显示的就是正在播放的列表：用页面记下的“当前显示顺序”（_plDispInfo.struct，含折叠的组）
+        var di = this._plDispInfo;
+        if (this._plViewMode !== 'albums' && di && Number(di.pl) === pl && !di.filtered && !this._plSearchQuery
+            && Array.isArray(di.struct) && di.struct.length && !di.struct[0].flat) {
+          var cur = -1;
+          for (var gi = 0; gi < di.struct.length && cur < 0; gi++) {
+            if (di.struct[gi].tracks.indexOf(at) >= 0) cur = gi;
+          }
+          if (cur >= 0) {
+            for (var ni = cur + dir; ni >= 0 && ni < di.struct.length; ni += dir) {
+              if (di.struct[ni].tracks.length) { this._playLocalTrack(pl, di.struct[ni].tracks[0]); return; }
+            }
+            toast(T(edge), 'info');
+            return;
+          }
+        }
+        // 2) 页面上不是这个列表：按列表本身的顺序，用同样的分组规则找
+        var gby = this._plGroupBy || 'album';
+        var self = this;
+        var gk = function(t) {
+          var path = (t && (t.absolutePath || t.path)) || '';
+          if (gby === 'artist') return String((t && (t.artist || t.albumArtist)) || '').trim().toLowerCase();
+          if (gby === 'albumartist') return String((t && (t.albumArtist || t.artist)) || '').trim().toLowerCase();
+          if (gby === 'folder') return String(self._extractPlFolder(path)).toLowerCase();
+          return (String((t && t.album) || '').trim() || self._folderLabel(path)).toLowerCase() + '||' + self._extractPlFolder(path).toLowerCase();
+        };
+        if (dir > 0) {
+          var res = await invoke('playlist.getTracks', { playlist: pl, start: at, count: 100000 });
+          var tracks = (res && res.tracks) || [];
+          if (!tracks.length) return;
+          var base = gk(tracks[0]);
+          for (var i = 1; i < tracks.length; i++) {
+            if (gk(tracks[i]) !== base) {
+              this._playLocalTrack(pl, tracks[i].index != null ? Number(tracks[i].index) : at + i);
+              return;
+            }
+          }
+        } else {
+          var res2 = await invoke('playlist.getTracks', { playlist: pl, start: 0, count: at + 1 });
+          var tr2 = (res2 && res2.tracks) || [];
+          if (tr2.length) {
+            var j = tr2.length - 1, k0 = gk(tr2[j]);
+            while (j >= 0 && gk(tr2[j]) === k0) j--;
+            if (j >= 0) {
+              var k1 = gk(tr2[j]);
+              while (j >= 0 && gk(tr2[j]) === k1) j--;
+              var tgt = tr2[j + 1];
+              this._playLocalTrack(pl, tgt.index != null ? Number(tgt.index) : j + 1);
+              return;
+            }
+          }
+        }
+        toast(T(edge), 'info');
+      } catch (e) {}
     },
     _prevTrack() {
       try { if (window.ncmPrev && window.ncmPrev()) return; } catch (e) {}
@@ -8988,7 +9058,15 @@
           }
           return n;
         }
-        (Array.isArray(list) ? list : []).forEach(pl => {
+        // 下拉框顺序：默认播放列表永远在最前，其余按名字排（value 仍是列表的真实序号，不受排序影响）
+        var _cmp = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+        var _sorted = (Array.isArray(list) ? list : []).slice().sort((a, b) => {
+          var da = !this._isBufferPlName(a.name) && this._isDefaultPlName(a.name) ? 0 : 1;
+          var db = !this._isBufferPlName(b.name) && this._isDefaultPlName(b.name) ? 0 : 1;
+          if (da !== db) return da - db;
+          return _cmp.compare(dispPlName(a.name), dispPlName(b.name));
+        });
+        _sorted.forEach(pl => {
           const o = document.createElement('option');
           o.value = pl.index;
           o.setAttribute('data-buffer', this._isBufferPlName(pl.name) ? '1' : '0');
@@ -10618,6 +10696,7 @@
     },
     _plAddViaMenu: async function(kind) {
       var self = this;
+      await this._redirectToDefault();
       var cmd = await resolveMenuCommand(
         kind === 'folder'
           ? [[/add\s*folder/i], [/添加(文件夹|目录)/]]
@@ -15912,7 +15991,7 @@
         if (!set.size) return false;
         var arr = plListFrom(await invoke('playlist.getAll'));
         for (var i = 0; i < arr.length; i++) {
-          if (String(arr[i].index) === String(plIdx)) return !!arr[i].guid && set.has(String(arr[i].guid));
+          if (String(arr[i].index) === String(plIdx)) return !!arr[i].guid && set.has(String(arr[i].guid)) && !this._isDefaultPlName(arr[i].name);
         }
       } catch (e) {}
       return false;
@@ -15921,6 +16000,48 @@
     async _plProtBlock(plIdx, msg) {
       if (!(await this._isPlProtected(plIdx))) return false;
       toast(msg, 'error', 5000);
+      return true;
+    },
+    _isDefaultPlName(name) {
+      return /^(默认播放列表|默认|默認播放清單|預設播放清單|預設|Default( playlist)?|既定のプレイリスト|デフォルト|기본 재생목록|기본)$/i.test(String(name || '').replace(/[⚡🔒\s\uFFFD]+$/g, '').trim());
+    },
+    // “打开 / 添加文件”类命令统一送到“默认播放列表”（不存在则新建）并设为活动列表；默认列表不可上锁，
+    // 所以内容永远不会写进受保护的列表。已经在默认列表里则什么都不做。返回 true = 发生了切换
+    async _redirectToDefault() {
+      try {
+        var arr = plListFrom(await invoke('playlist.getAll'));
+        var act = await invoke('playlist.getActive');
+        var cur = act && (act.playlist != null ? act.playlist : act.index);
+        var def = null;
+        for (var i = 0; i < arr.length; i++) { if (this._isDefaultPlName(arr[i].name)) { def = arr[i]; break; } }
+        var idx;
+        if (def) idx = def.index;
+        else {
+          var cr = await invoke('playlist.create', { name: T('默认播放列表') });
+          idx = cr && cr.index;
+          if (idx == null) return false;
+        }
+        if (String(idx) === String(cur)) return false;
+        await invoke('playlist.setActive', { playlist: idx });
+        this.curPl = idx;
+        try { this.refreshPlList(); } catch (e) {}
+        toast(T('已送到“默认播放列表”'), 'info', 3500);
+        return true;
+      } catch (e) { return false; }
+    },
+    // 主菜单命令的保护检查。返回 true = 已拦截（不要执行）
+    async _guardProtectedMenuCmd(raw) {
+      var s = String(raw || '').replace(/\.\.\.|…/g, '').replace(/&/g, '').trim();
+      var isOpen = /^(Open|Open audio CD|Open SA-CD|打开.*)$/i.test(s);
+      var isAdd = /^(Add files?|Add folder|Add location|添加(文件|文件夹|位置))$/i.test(s);
+      var isEdit = /^(Clear|Undo|Redo|Remove|Crop|Sort|Sort by.*|Randomize|Reverse|Remove duplicates|Remove dead items|Remove now playing track.*|Remove playlist|清空|撤销|重做|移除.*|裁剪.*|排序.*|按.*排序|随机排序|反转|删除播放列表|从播放列表移除.*)$/i.test(s);
+      if (!isOpen && !isAdd && !isEdit) return false;
+      var act, idx;
+      try { act = await invoke('playlist.getActive'); idx = act && (act.playlist != null ? act.playlist : act.index); } catch (e) { return false; }
+      if (isOpen) { await this._redirectToDefault(); return false; }
+      if (idx == null || !(await this._isPlProtected(idx))) return false;
+      if (isAdd) { toast(T('当前列表已设保护，不能添加内容。请先切换到其他列表再添加'), 'error', 5000); return true; }
+      toast(T('该列表已设保护，不能执行此操作。点列表下拉里的锁头可解除'), 'error', 5000);
       return true;
     },
     _isPlLocked(plIdx) {
@@ -16414,10 +16535,8 @@
 
       if (this._trayUnsub) { this._trayUnsub(); this._trayUnsub = null; }
       if (this._trayClickUnsub) { this._trayClickUnsub(); this._trayClickUnsub = null; }
-      if (this._trayPopupUnsub) { this._trayPopupUnsub(); this._trayPopupUnsub = null; }
 
       if (!enabled) {
-        this._setMiniPlayer(false);
         invoke('tray.setCloseToTray', { enabled: false }).catch(function() {});
         invoke('tray.setMinimizeToTray', { enabled: false }).catch(function() {});
         invoke('tray.destroy').catch(function() {});
@@ -16434,64 +16553,66 @@
       this._trayUnsub = onEvent('tray:menuItemClicked', function(d) {
         var id = d && d.id;
         if (id === 'tray_show') {
-          invoke('window.focus').catch(function() {});
-        } else if (id === 'tray_mini') {
-          self._setMiniPlayer(!self._miniChecked());
+          invoke('window.restore').catch(function() {}).then(function() { invoke('window.focus').catch(function() {}); });
+        } else if (id === 'tray_exit') {
+          invoke('discovery.executeMainMenuCommand', { guid: '{6D38C73A-15D8-472C-8E68-6F946B82ECB4}' }).catch(function() {});
         }
       });
 
       this._trayClickUnsub = onEvent('tray:click', function(d) {
-        // 左键（不同版本的插件可能给 0、'left' 或不带 button 字段）：已最小化就还原，否则最小化
+        // 左键（不同版本的插件可能给 0、'left' 或不带 button 字段）
         var b = d && d.button;
         if (b !== undefined && b !== null && b !== 0 && b !== 'left') return;
+        // 已最小化就还原，否则最小化
         var focusOnly = function() { invoke('window.focus').catch(function() {}); };
         var isMin = function(r) { return !!(r && (r.minimized === true || r.isMinimized === true)); };
         invoke('window.isMinimized').then(function(r) {
           if (isMin(r)) {
-            if (self._miniPlayerId) return;   // 迷你窗开着：还原交给迷你窗（它的页面不会被挂起）；主页面只负责“最小化”
             invoke('window.restore').then(focusOnly).catch(function() { console.warn('[tray] window.restore failed'); focusOnly(); });
           } else {
-            // 迷你窗刚替我们还原过主窗口（它在启动还原前把时间戳写进配置目录的小文件里；迷你窗是独立 profile，不能共用 localStorage）：
-            // 这次点击已经处理完，别再把它最小化回去
-            var doMin = function() { invoke('window.minimize').catch(function() { console.warn('[tray] window.minimize failed'); }); };
-            if (!self._miniPlayerId) { doMin(); return; }
-            invoke('misc.getProfilePath').then(function(pr) {
-              var prof = String((pr && (pr.path || pr.value || pr.profilePath)) || '').replace(/[\\\/]+$/, '');
-              if (!prof) { doMin(); return; }
-              return invoke('file.read', { path: prof + '\\wsh-data\\tray-restore.ts' }).then(function(fr) {
-                var txt = (fr && typeof fr === 'object') ? (fr.content || '') : (typeof fr === 'string' ? fr : '');
-                var st = parseInt(String(txt).trim(), 10) || 0;
-                if (Date.now() - st < 600) return;
-                doMin();
-              }).catch(doMin);
-            }).catch(doMin);
+            invoke('window.minimize').catch(function() { console.warn('[tray] window.minimize failed'); });
           }
         }).catch(function(err) { console.warn('[tray] window.isMinimized failed', err); focusOnly(); });
       });
 
-      this._trayPopupUnsub = onEvent('window:popupClosed', function(d) {
-        var wid = d && (d.windowId || d.id);
-        if (wid && self._miniPlayerId && wid !== self._miniPlayerId) return;
-        if (!self._miniPlayerId) return;
-        self._miniPlayerId = null;
-        self._setMiniChecked(false);
-        self._updateTrayMenu();
-      });
-
-      onEvent('playback:trackChanged', function(tr) {
-        if (!localStorage.getItem('fb2k_use_tray')) return;
-        if (!tr) return;
-        var artist = tr.artist || '';
-        var title = tr.title || '';
-        var tip = (artist && title) ? ('♪ ' + artist + ' - ' + title) : (title || artist ? '♪ ' + (title || artist) : 'foobar2000');
-        invoke('tray.setTooltip', { tooltip: tip }).catch(function() {});
-      });
+      // 悬停提示：未播放 → foobar2000；播放 / 暂停 → 曲目标题，没有标题就用文件名
+      var tipSoon = function() {
+        clearTimeout(self._trayTipT);
+        self._trayTipT = setTimeout(function() { self._updateTrayTip(); }, 200);
+      };
+      onEvent('playback:trackChanged', tipSoon);
+      onEvent('playback:stateChanged', tipSoon);
+      onEvent('playback:stopped', tipSoon);
+      tipSoon();
     },
-    _miniChecked() {
-      return localStorage.getItem('fb2k_mini_checked') === 'true';
+    // 托盘右键菜单的配色取自当前主题，主题 / 亮度变了要重画；等样式变量落定后再读（防抖），否则读到的是上一套
+    _scheduleTrayMenu() {
+      if (localStorage.getItem('fb2k_use_tray') !== 'true') return;
+      var self = this;
+      clearTimeout(this._trayMenuT);
+      this._trayMenuT = setTimeout(function() { self._updateTrayMenu(); }, 250);
     },
-    _setMiniChecked(v) {
-      localStorage.setItem('fb2k_mini_checked', v ? 'true' : 'false');
+    async _updateTrayTip() {
+      if (localStorage.getItem('fb2k_use_tray') !== 'true') return;
+      var tip = 'foobar2000';
+      try {
+        var st = this._pbState;
+        if (!st) { var s = await invoke('playback.getState'); st = s && s.state; }
+        if (st === 'playing' || st === 'paused') {
+          var tr = this.curTrack;
+          if (!tr || !(tr.title || tr.path || tr.absolutePath)) tr = trackFromRes(await invoke('playback.getCurrentTrack'));
+          if (tr) {
+            var title = String(tr.title || '').trim();
+            if (!title) {
+              var p = String(tr.path || tr.absolutePath || '').replace(/\|subsong:\d+$/i, '').split(/[\\/]/).pop();
+              try { p = decodeURIComponent(p); } catch (e) {}
+              title = p.replace(/\.[^.]{1,5}$/, '');
+            }
+            if (title) tip = title;
+          }
+        }
+      } catch (e) {}
+      invoke('tray.setTooltip', { tooltip: tip }).catch(function() {});
     },
     _updateTrayMenu() {
       var cs = getComputedStyle(document.documentElement);
@@ -16499,7 +16620,9 @@
       var isLight = this._isLightTheme(themeName);
       var bgCardC = (cs.getPropertyValue('--bg-card-c').trim() || '30 42 74').split(' ');
       var hovC = (cs.getPropertyValue('--bg-hover-c').trim() || '37 58 94').split(' ');
-      var bg = 'rgb(' + bgCardC[0] + ',' + bgCardC[1] + ',' + bgCardC[2] + ')';
+      var menuA = parseFloat(cs.getPropertyValue('--menu-bg-alpha'));
+      if (!(menuA > 0 && menuA <= 1)) menuA = 0.92;   // 与主题自己的右键菜单 / 主菜单同一个透明度
+      var bg = 'rgba(' + bgCardC[0] + ',' + bgCardC[1] + ',' + bgCardC[2] + ',' + menuA + ')';
       var hover = 'rgba(' + hovC[0] + ',' + hovC[1] + ',' + hovC[2] + ',' + (isLight ? 0.15 : 0.22) + ')';
       var sep = 'rgba(' + hovC[0] + ',' + hovC[1] + ',' + hovC[2] + ',' + (isLight ? 0.28 : 0.35) + ')';
       var txt = cs.getPropertyValue('--text-primary').trim() || (isLight ? '#1c1c1e' : '#e8eaf2');
@@ -16508,16 +16631,17 @@
 
       invoke('tray.setContextMenu', {
         items: [
-          { id: 'tray_play', label: T('播放 / 暂停'), playbackAction: 'play-pause' },
+          { id: 'tray_stop', label: T('停播'),       playbackAction: 'stop' },
           { id: 'tray_prev', label: T('上一首'),     playbackAction: 'previous' },
           { id: 'tray_next', label: T('下一首'),     playbackAction: 'next' },
-          { id: 'tray_stop', label: T('停播'),       playbackAction: 'stop' },
+          { id: 'tray_play', label: T('播放 / 暂停'), playbackAction: 'play-pause' },
           { type: 'separator' },
-          { id: 'tray_mini', label: T('显示迷你条'), type: 'checkbox', checked: this._miniChecked() },
+          { id: 'tray_show', label: T('返回主界面') },
+          { id: 'tray_exit', label: T('退出') },
         ],
         config: {
           showPlaybackControls: false,
-          showSystemItems: true,
+          showSystemItems: false,
           render: 'webview',
           backdropDarkMode: !isLight,
           cssReplace: true,
@@ -16525,53 +16649,12 @@
             '.fb-menu{font-family:inherit;color:' + txt2 + ';background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,0.4);padding:6px;min-width:220px;font-size:13px;}',
             '.fb-item{display:flex;align-items:center;gap:8px;height:30px;line-height:30px;padding:0 12px;box-sizing:border-box;white-space:nowrap;color:' + txt + ';border-radius:6px;cursor:pointer;}',
             '.fb-item:hover,.fb-item.active{background:' + hover + ';color:' + txt + ';}',
-            '.fb-item.checked::before{content:"✓";flex-shrink:0;width:16px;text-align:left;color:var(--mp-accent,#e54b4b);}',
+            '.fb-menu,.fb-menu *{outline:none !important;}',
+            '.fb-item:focus,.fb-item:focus-visible{outline:none;box-shadow:none;}',
             '.fb-sep{height:1px;margin:4px 8px;background:' + sep + ';}',
           ].join(' '),
         }
       }).catch(function() {});
-    },
-    _miniPlayerId: null,
-    _setMiniPlayer(show) {
-      var self = this;
-      if (show) {
-        if (this._miniPlayerId) return;
-        var saved = null;
-        try { saved = JSON.parse(localStorage.getItem('fb2k_mini_bounds')); } catch (e) {}
-        var popupOpts = {
-          url: 'mini-player.html',
-          width: 380,
-          height: 92,
-          minWidth: 300,
-          minHeight: 82,
-          frame: false,
-          profile: 'miniPlayer',
-          alwaysOnTop: true,
-          resizable: true,
-          transparent: true,
-        };
-        if (saved) {
-          if (isFinite(saved.x)) popupOpts.x = Math.round(saved.x);
-          if (isFinite(saved.y)) popupOpts.y = Math.round(saved.y);
-          if (isFinite(saved.width) && saved.width > 0) popupOpts.width = Math.round(saved.width);
-          if (isFinite(saved.height) && saved.height > 0) popupOpts.height = Math.round(saved.height);
-        }
-        invoke('window.createPopup', popupOpts).then(function(r) {
-          if (r && r.windowId) {
-            self._miniPlayerId = r.windowId;
-            self._setMiniChecked(true);
-            self._updateTrayMenu();
-          }
-        }).catch(function() {});
-      } else {
-        if (this._miniPlayerId) {
-          var wid = this._miniPlayerId;
-          this._miniPlayerId = null;
-          invoke('window.closePopup', { windowId: wid }).catch(function() {});
-        }
-        this._setMiniChecked(false);
-        this._updateTrayMenu();
-      }
     },
   };
 

@@ -1,6 +1,17 @@
 Upgrade Log:
 
 
+FPrism_XY v1.78 (2026-12-19)
+修复右键菜单与主菜单的二级子菜单行距偏松、与一级菜单不一致的问题；
+修复主菜单不显示可用状态的问题：没有选中曲目时，“编辑”里的“Selection...”现在与 foobar2000 原生一样显示为灰色，选中后才变成可展开的子菜单；
+修复设置里 ReplayGain 模式的选项一直是英文的问题，ReplayGain 保留英文并在后面括号加译名；
+新增媒体库搜索时实时显示命中曲目数（文件夹视图里同时显示目录数），放在按钮行下方、与右侧的专辑总数同一行；
+新增 foobar2000 原生主菜单和右键菜单跟随主题语言（中文 / 日文 / 韩文，繁体由简体转换），包括“复制文件名到剪贴板”“追加文件到剪贴板”等；
+新增设置里的“自定义界面翻译”（放在“恢复默认”之后，默认关闭，勾选后才启用）：以后装了新插件而出现的未翻译菜单项会列在这里，可自行补译，立即生效；主题名、插件名、设备名不会列出；“全部恢复默认值”不会清掉它；
+调整菜单：行距更紧凑，分组线更醒目；
+调整山脉视图：指标隐藏时进度条下移，与音量条的距离缩为原来的三分之一，曲目信息与 CD 环也适当下移；频率刻度数字不再显示（16K / 20K 辅助线保留）；
+新增标题栏“窗口置顶”大头针（在最小化按钮左边，会记住选择；视频画中画退出时不再取消置顶）。
+
 FPrism_XY v1.77 (2026-12-18)
 修复山脉视图“上下”布局下，窗口缩小（变矮）时播放控制按钮偏向右侧、没有一直居中的问题；
 修复功能简介页里图标没有对齐、偏低的问题；
@@ -145,6 +156,18 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.78 (2026-12-19)
+
+Fixed the second-level submenus of the context menu and the main menu being looser than the first level.
+Fixed the main menu ignoring availability: with no track selected, "Selection..." under Edit is now greyed out as in native foobar2000, and becomes an expandable submenu once tracks are selected.
+Fixed the ReplayGain mode options in Settings always being in English; ReplayGain stays in English with the translation added in brackets.
+Added a live hit count while searching the library (with the directory count in the folder view), shown below the button row on the same line as the total album count on the right.
+Added translation of foobar2000's native main menu and context menu to follow the theme language (Chinese / Japanese / Korean; Traditional Chinese is converted from Simplified), including "Copy file names to clipboard" and "Append files to clipboard".
+Added "Custom UI translation" in Settings (after "Restore defaults", off by default and only active when ticked): untranslated menu items that appear after installing new components are listed there so you can translate them yourself, with immediate effect. Theme, component and device names are not listed, and "Restore all defaults" does not clear it.
+Adjusted menus: tighter row spacing and more visible group separators.
+Adjusted the mountain view: with the indicators hidden, the progress bar moves down so its distance to the volume bar is one third of before, and the track info and CD ring move down a little; the frequency tick numbers are no longer shown (the 16K / 20K guide lines stay).
+Added a "pin window on top" button on the title bar, left of Minimize (the choice is remembered; leaving video picture-in-picture no longer cancels it).
 
 FPrism_XY v1.77 (2026-12-18)
 

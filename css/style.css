@@ -4565,3 +4565,19 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .lib-seg i { width: 1px; height: 14px; background: var(--accent-glow); }
 
 #view-queue .view-header #btnQueueSaveAs { margin-left: auto; }
+
+/* 设置 → 菜单翻译 */
+.menu-tr { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.menu-tr-hint, .menu-tr-empty { font-size: 12px; opacity: .65; }
+.menu-tr-row { display: flex; align-items: center; gap: 8px; }
+.menu-tr-src { flex: 0 0 46%; font-size: 12px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-tr-in { flex: 1; min-width: 0; }
+.menu-tr[hidden] { display: none; }
+
+/* 标题栏大头针：始终倾斜 45°（只转内层 svg，且要压过 #tb-win-controls 的 translateY 规则）；未固定时淡，固定后用强调色 */
+.tb-pin > .svg-icon { opacity: .55; transition: opacity .15s, color .15s; }
+.tb-pin:hover > .svg-icon { opacity: .9; }
+.tb-pin.on > .svg-icon { opacity: 1; color: var(--accent-primary); }
+.tb-pin svg.svg-icon,
+#tb-win-controls .tb-pin svg.svg-icon,
+#tb-win-controls-cb .tb-pin svg.svg-icon { transform: rotate(45deg) !important; opacity: 1; }

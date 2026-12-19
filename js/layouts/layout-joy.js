@@ -15,13 +15,11 @@
   var PEAK_ALPHA = 2.6;     // 山脊最高处的不透明度是山脚的多少倍（上限 1）
   var DB_OPTS = [-60, -66, -72, -78, -84];  // 图表下限 dB
   var DB_FLOOR = -60;       // 图表最低 dB
-  var LOG_TICKS = [[20, '20'], [200, '200'], [1000, '1K'], [2000, '2K'], [5000, '5K'], [10000, '10K'], [20000, '20K']];
-  var LIN_TICKS = [[20, '20'], [5000, '5K'], [10000, '10K'], [15000, '15K'], [20000, '20K'], [22500, '22.5K']];
   var FMIN = 20;
   var DB_TICKS = [0, -10, -20, -30, -40, -50, -60];
   var EVT = 'audio:spectrum_joy';
 
-  var REF_F = [16000, 20000], REF_TXT = ['16k', '20k'];   // 辅助线频率；位置与 Hz 刻度用同一个映射（对数 / 线性）
+  var REF_F = [16000, 20000], REF_TXT = ['16k', '20k'];   // 辅助线频率；位置与频谱用同一个映射（对数 / 线性）
   var S = {
     active: false, built: false, raf: 0, lastFrame: 0, lastPush: 0,
     subId: null, unsub: null, subToken: 0, scale: 'db', fmax: 22500, xmode: 'log', dbFloor: -60, pushMs: 66,
@@ -98,7 +96,6 @@
         '<canvas id="joy-terrain"></canvas>' +
         '<div class="joy-prog" id="joy-prog-slot"></div>' +
         '<div class="joy-spec">' +
-          '<div class="joy-hz"></div>' +
           '<div class="joy-info" id="joy-info">' +
           '<div class="joy-blk joy-gblk" data-tip="声场（相位示波 / 利萨茹图）：点越集中在竖线上越接近单声道，越向两侧散开立体声越宽" data-i18n-tip="声场（相位示波 / 利萨茹图）：点越集中在竖线上越接近单声道，越向两侧散开立体声越宽"><div class="joy-h"><span>Stereo</span></div>' +
             '<div class="joy-gwrap"><canvas id="joy-gonio" width="120" height="120"></canvas><i class="gl">L</i><i class="gr">R</i></div></div>' +
@@ -145,31 +142,10 @@
     S.xmode = getSet('fb2k_joy_xaxis', 'lin') === 'log' ? 'log' : 'lin';
     var dbv = parseInt(getSet('fb2k_joy_dbfloor', '-66'), 10); S.dbFloor = DB_OPTS.indexOf(dbv) >= 0 ? dbv : -66;
     var pmv = parseInt(getSet('fb2k_joy_pushms', '66'), 10); S.pushMs = PUSH_OPTS.indexOf(pmv) >= 0 ? pmv : 66;
-    buildHzTicks();
     bindSettings();
     S.built = true;
   }
 
-  function buildHzTicks() {
-    var hz = $('.joy-hz'); if (!hz) return;
-    hz.innerHTML = '';
-    (S.xmode === 'lin' ? LIN_TICKS : LOG_TICKS).forEach(function (t) {
-      if (t[0] > S.fmax) return;
-      var sp = document.createElement('span');
-      sp.className = 'joy-hzt';
-      sp.dataset.f = t[0];
-      sp.textContent = t[1];
-      hz.appendChild(sp);
-    });
-    layoutHz();
-  }
-  function layoutHz() {
-    var hz = $('.joy-hz'); if (!hz || !S.bw) return;
-    Array.prototype.forEach.call(hz.querySelectorAll('.joy-hzt'), function (sp) {
-      var f = +sp.dataset.f;
-      sp.style.left = (freqPos(f) * S.bw) + 'px';
-    });
-  }
   var _sz = 0;
   function schedSize() { if (_sz) return; _sz = requestAnimationFrame(function () { _sz = 0; size(); }); }   // 同一帧内合并多次尺寸变化
   // 窄窗口时先把指标数字 / 标题行字号调小，免得显示不全。按“框内可用宽度 ÷ 最宽内容的 em 数”估算，只会缩小，不会放大。
@@ -220,7 +196,7 @@
       }
     }
     set(S.tc, 'tw', 'th'); set(S.bc, 'bw', 'bh');
-    fitNums(); layoutHz(); alignJoy(); S.dirty = true;
+    fitNums(); alignJoy(); S.dirty = true;
   }
   function alignJoy() {
     var vw = $('#view-nowplaying'), nm = $('.np-main', vw), inf = $('#joy-info'), plot = $('.joy-plot'), tr = $('.np-transport', vw), vs = $('#joy-vol-slot');
@@ -238,10 +214,12 @@
       if (cvv && vw.dataset.joyFrame === '1') {
         var M0 = 6, RK = 0.93, hh = cvv.getBoundingClientRect().height, lim = (vr0.width - 2 * M0) / (2 * RK);
         if (hh > lim) { hh = lim; vw.style.setProperty('--jcd', Math.round(hh) + 'px'); }
+        // 指标框隐藏时，CD 的下移（5% 屏高）只是视觉平移，不参与“最外圈不出窗口”的尺寸判断，否则下移后 CD 会跟着变大
+        var sh0 = S.infoOn ? 0 : 5 * (parseFloat(getComputedStyle(vw).getPropertyValue('--jvh')) || 0) * (parseFloat(vw.style.getPropertyValue('--jk')) || 1);
         var topOver = function (h) {
           vw.style.setProperty('--jcd', Math.round(h) + 'px');
           var cr = cvv.getBoundingClientRect();
-          return (vr0.top + M0) - (cr.top + cr.height / 2 - RK * cr.height);   // 最外圈上沿超出窗口的量（>0 = 超出）
+          return (vr0.top + M0) - (cr.top - sh0 + cr.height / 2 - RK * cr.height);   // 最外圈上沿超出窗口的量（>0 = 超出）
         };
         if (topOver(hh) > 1) {                              // 二分找“刚好不超出”的最大 CD 尺寸
           var lo = 90, hi = hh;
@@ -251,7 +229,7 @@
       }
     }
     if (vw) {                                                // 纵向：曲目信息 / CD 的下移量不能压到进度条，空间不够时按比例收回
-      var vert2 = vw.dataset.joyOrient === 'vertical' && S.infoOn, ia = $('.np-info-area', vw), ps2 = $('#joy-prog-slot');
+      var vert2 = vw.dataset.joyOrient === 'vertical', ia = $('.np-info-area', vw), ps2 = $('#joy-prog-slot');
       vw.style.setProperty('--jk', '1');
       if (vert2 && ia && ps2) {
         var jvh = parseFloat(getComputedStyle(vw).getPropertyValue('--jvh')) || 0, s10 = 10 * jvh;
@@ -319,7 +297,7 @@
     inv('audio.subscribeSpectrum', { bands: BANDS, fps: 30, scale: 'db', fftSize: 4096, minFrequency: FMIN, maxFrequency: S.fmaxReq || 22500, event: EVT }).then(function (r) {
       S.subPending = false;
       if (token === S.subToken && S.active && (!r || !r.success) && (S.fmaxReq || 22500) > 20000) {   // 主机不接受 22.5 kHz 时退回 20 kHz
-        S.fmaxReq = 20000; S.fmax = 20000; buildHzTicks(); S.histCount = 0; startSpectrum(); return;
+        S.fmaxReq = 20000; S.fmax = 20000; S.histCount = 0; startSpectrum(); return;
       }
       if (token !== S.subToken || !S.active) {
         if (r && r.success) inv('audio.unsubscribeSpectrum', { subscriptionId: r.subscriptionId }).catch(function () {});
@@ -328,7 +306,7 @@
       if (!r || !r.success) return;
       S.subId = r.subscriptionId || true; S.scale = r.scale || 'db';
       var fm2 = +r.maxFrequency > FMIN ? +r.maxFrequency : (S.fmaxReq || 22500);
-      if (fm2 !== S.fmax) { S.fmax = fm2; buildHzTicks(); S.histCount = 0; }
+      if (fm2 !== S.fmax) { S.fmax = fm2; S.histCount = 0; }
       S.unsub = window.onEvent(EVT, function (p) {
         var a = p && p.spectrum; if (!a || typeof a.length !== 'number') return;
         var n = a.length;
@@ -885,7 +863,7 @@
       syncX();
       xb.addEventListener('click', function () {
         S.xmode = S.xmode === 'lin' ? 'log' : 'lin'; putSet('fb2k_joy_xaxis', S.xmode); syncX();
-        buildHzTicks(); S.histCount = 0; S.dirty = true;          // 旧的几行按原来的映射画的，换坐标后重新积累
+        S.histCount = 0; S.dirty = true;          // 旧的几行按原来的映射画的，换坐标后重新积累
       });
     }
     var dbb = $('#joy-db-btn');

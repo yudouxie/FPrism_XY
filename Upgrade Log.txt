@@ -1,6 +1,16 @@
 Upgrade Log:
 
 
+FPrism_XY v1.80 (2026-12-19)
+修复从系统里双击文件加入“默认播放列表”后，列表下拉框和列表内容没有跟着切到默认列表的问题（原因是活动列表变化事件的取值字段读错了）；
+修复拖放文件失败时仍提示“已添加”的问题：现在以列表实际增加的曲目数为准；文件在系统盘上被插件的路径安全策略拒绝时，会给出说明；
+修复被锁定的列表仍可通过“添加文件夹”按钮、O / A / D 键、Ctrl+O、拖放、Ctrl+V 粘贴写入内容的问题：这些途径现在都会先检查保护，被锁定时只提示、不执行；
+修复在被锁定的列表里点击添加时，下拉框被自动切到默认播放列表的问题；
+调整 Ctrl+O：不再触发 foobar2000 自带的“打开”（它会绕过保护），改由主题接管，等同于“添加文件”；
+调整保护提示：删除、清空、剪切、粘贴、移出曲目、添加等被拦截的操作统一为一句“当前列表被锁定，请先解锁，或切换到其它列表进行操作。”；
+新增设置页“常规”第一行、关于页“播放列表”说明：提醒将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用列表锁定保护功能；
+新增关于页快捷键列表中的 Ctrl+← / → 上一组 / 下一组。
+
 FPrism_XY v1.79 (2026-12-19)
 修复从系统菜单“打开”一批文件会覆盖受保护列表的问题：打开类命令现在统一送到“默认播放列表”（没有则自动新建）；“添加文件 / 文件夹 / 位置”在当前列表受保护时只提示、不执行；
 修复播放视图顶部的工具按钮平时太淡、不易发现的问题（只加深颜色，不加外框），山脉视图左上的按钮同样统一；右上角布局小圆点现在在高亮圆圈里居中；
@@ -165,6 +175,17 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.80 (2026-12-19)
+
+Fixed the playlist drop-down and list not following to the "Default playlist" after double-clicking a file in the system (the active-playlist change event was read from the wrong field).
+Fixed drag and drop still saying "added" when nothing was added: the message now uses the real change in track count, and a note is shown when the plugin's path security policy rejects a file on the system drive.
+Fixed locked playlists still accepting content through the Add folder button, the O / A / D keys, Ctrl+O, drag and drop, and Ctrl+V: all of these now check protection first and only show a notice when the list is locked.
+Fixed the drop-down being switched to the default playlist when you click Add on a locked playlist.
+Adjusted Ctrl+O: it no longer triggers foobar2000's own "Open" (which bypasses protection); the theme handles it instead, same as "Add files".
+Adjusted the protection notices: blocked actions (delete, clear, cut, paste, remove tracks, add and so on) now share one message: "The current list is locked. Unlock it, or switch to another list to continue."
+Added a notice on the first row of Settings > General and in the About page's playlist entry, asking you to set foobar2000's Shell Integration to "Send new files to: Default playlist" so list protection works.
+Added Ctrl+Left / Ctrl+Right (previous / next group) to the About page's shortcut list.
 
 FPrism_XY v1.79 (2026-12-19)
 

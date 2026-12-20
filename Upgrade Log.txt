@@ -1,6 +1,13 @@
 Upgrade Log:
 
 
+FPrism_XY v1.81 (2026-12-20)
+修复媒体库里右键“添加到当前播放列表”可以写进被锁定列表的问题（单曲、文件夹、专辑等都已拦截；菜单临时列表曾导致保护检查认错了列表）；
+修复 foobar2000 自带右键菜单里“发送 / 添加到播放列表”类命令可以写进被锁定列表的问题；
+调整媒体库里双击：不管当前列表是否锁定，一律送到“默认播放列表”（清空后放入并播放），不再新建“文件夹: …”之类的列表，也不再覆盖当前列表；
+调整加入文件夹后的顺序：通过“添加文件夹”、拖放、或在资源管理器里双击打开（只整理默认播放列表）加入的曲目，按“碟号 → 轨号”整理，同一目录内排序，没有轨号的排在后面；
+调整“发送到新建播放列表”：新列表自动命名，沿用“专辑: … / 艺术家: … / 流派: … / 文件夹: … / 曲目: …”的写法，重名时加序号。
+
 FPrism_XY v1.80 (2026-12-19)
 修复从系统里双击文件加入“默认播放列表”后，列表下拉框和列表内容没有跟着切到默认列表的问题（原因是活动列表变化事件的取值字段读错了）；
 修复拖放文件失败时仍提示“已添加”的问题：现在以列表实际增加的曲目数为准；文件在系统盘上被插件的路径安全策略拒绝时，会给出说明；
@@ -175,6 +182,14 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.81 (2026-12-20)
+
+Fixed the library right-click "Add to current playlist" writing into a locked playlist (single tracks, folders, albums and so on are all blocked now; the temporary menu list used to make the protection check look at the wrong playlist).
+Fixed the "Send to / Add to playlist" commands in foobar2000's own context menu writing into a locked playlist.
+Adjusted double-click in the library: whether or not the current list is locked, it now always goes to the "Default playlist" (cleared, filled and played), no longer creates lists like "Folder: ..." and no longer overwrites the current list.
+Adjusted the order after adding folders: tracks added through Add folder, drag and drop, or double-clicking in Explorer (default playlist only) are arranged by disc number, then track number, within the same folder; tracks without a track number go last.
+Adjusted "Send to new playlist": the new list is named automatically in the "Album: ... / Artist: ... / Genre: ... / Folder: ... / Track: ..." style, with a number added on duplicate names.
 
 FPrism_XY v1.80 (2026-12-19)
 

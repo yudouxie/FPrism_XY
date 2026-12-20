@@ -7,7 +7,9 @@
   'use strict';
 
   const fb = window.fb || window.fb2k;
+  var _lastMutAt = 0;   // 主题最近一次改动列表 / 执行菜单命令的时间，用来分辨“曲目是主题加的”还是“外部（资源管理器双击等）加的”
   function invoke(m, p) {
+    if (/^playlist\.(?!get|find|is|has|query|list)|^(discovery\.executeMainMenuCommand|menu\.runMainMenuCommand)$/.test(m)) _lastMutAt = Date.now();
     if (fb && fb.invoke) return fb.invoke(m, p || {});
     return Promise.reject(new Error('API 不可用'));
   }
@@ -1104,19 +1106,23 @@
                 }
               }
               if (cmdId != null) {
-                if (opts.mode === 'selection') {
-                  invoke('menu.runContextCommandById', { id: cmdId, mode: 'selection' })
-                    .catch(function(){})
-                    .then(function(){ closeCtxMenu(); });
-                } else if (opts.mode === 'handles') {
-                  invoke('menu.runContextCommandById', { id: cmdId, mode: 'handles', handles: opts.handles })
-                    .catch(function(){})
-                    .then(function(){ closeCtxMenu(); });
-                } else {
-                  invoke('menu.runContextCommandById', { id: cmdId, mode: opts.mode || 'auto' })
-                    .catch(function(){})
-                    .then(function(){ closeCtxMenu(); });
+                var runNative = function() {
+                  if (opts.mode === 'selection') {
+                    return invoke('menu.runContextCommandById', { id: cmdId, mode: 'selection' });
+                  } else if (opts.mode === 'handles') {
+                    return invoke('menu.runContextCommandById', { id: cmdId, mode: 'handles', handles: opts.handles });
+                  }
+                  return invoke('menu.runContextCommandById', { id: cmdId, mode: opts.mode || 'auto' });
+                };
+                // foobar 自带菜单里“发送 / 添加到播放列表”这类命令会写进列表：当前列表被锁定时拦下（加入播放队列、新建列表不受影响）
+                if (/(add|send)\s+to\s+(the\s+)?(current\s+)?play\s?list|发送到.*播放列表|添加到.*播放列表/i.test(lbl) && !/new|新建|queue|队列/i.test(lbl)) {
+                  App._plProtBlock(opts.mode === 'selection' && App._ctxPrevPl >= 0 ? App._ctxPrevPl : App.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。')).then(function(blocked) {
+                    if (blocked) { closeCtxMenu(); return; }
+                    runNative().catch(function(){}).then(function(){ closeCtxMenu(); });
+                  });
+                  return;
                 }
+                runNative().catch(function(){}).then(function(){ closeCtxMenu(); });
               } else {
                 closeCtxMenu();
               }
@@ -1882,7 +1888,7 @@
           const q = await invoke('queue.get');
           const hs = ((q && q.items) || []).map(it => libRowToHandle({ absolutePath: it.absolutePath || it.path, subsong: it.subsong })).filter(Boolean);
           if (!hs.length) { toast('队列为空', 'info'); return; }
-          this._sendHandlesToNewPlaylist(hs);
+          this._sendHandlesToNewPlaylist(hs, '播放队列');
         } catch (e) { toast('操作失败', 'error'); }
       });
       $('#btnClearQueue')?.addEventListener('click', async () => {
@@ -10722,6 +10728,7 @@
         before = (c0 && c0.count != null) ? c0.count : null;
       } catch (e) {}
       this._plAddJump = { until: Date.now() + 180000, before: before };
+      if (kind === 'folder') this._plSortCtxSet(this.curPl, 180000);
       var run = async function() {
         if (cmd.guid) {
           var params = { guid: cmd.guid };
@@ -10784,6 +10791,65 @@
           if (n > 0) toast(Tf('已添加 {0} 首', n), 'success');
         } catch (e) {}
       }, 700);
+    },
+    // 加入文件夹后，把新加入的曲目按“碟号 → 轨号”整理：同一目录内排序，目录之间保持加入时的先后；没有轨号的排在有轨号的后面
+    _plSortCtxSet: function(pl, ms) { this._plSortCtx = { pl: Number(pl), until: Date.now() + (ms || 30000) }; },
+    _plSortAdded: function(pl, start, count, onlyDefault) {
+      var self = this, s = Number(start) || 0, c = Number(count) || 0;
+      if (c <= 0) return;
+      var q = this._plSortQ || (this._plSortQ = {}), key = String(pl), e = q[key];
+      if (e) { e.s = Math.min(e.s, s); e.e = Math.max(e.e, s + c); e.od = e.od && !!onlyDefault; clearTimeout(e.t); }
+      else e = q[key] = { s: s, e: s + c, od: !!onlyDefault };
+      e.t = setTimeout(function() { delete q[key]; self._plSortRun(Number(pl), e.s, e.e - e.s, e.od); }, 1000);
+    },
+    _plSortRun: async function(pl, start, count, onlyDefault) {
+      try {
+        if (count < 2) return;
+        if ((await this._isPlLocked(pl)) || (await this._isPlProtected(pl))) return;
+        if (onlyDefault) {
+          var all = await invoke('playlist.getAll'), nm = '';
+          plListFrom(all).forEach(function(x) { if (x.index === pl) nm = String(x.name == null ? '' : x.name).trim(); });
+          if (!this._isDefaultPlName(nm)) return;
+        }
+        var rows = [];
+        for (var o = 0; o < count; o += 500) {
+          var r = await invoke('playlist.getTracks', { playlist: pl, start: start + o, count: Math.min(500, count - o) });
+          var arr = (r && (r.tracks || r.items)) || [];
+          for (var i = 0; i < arr.length; i++) {
+            var t = arr[i], idx = start + o + i;
+            if (t.index != null && Number(t.index) !== idx) return;      // 对不上就不动
+            rows.push({ idx: idx, path: String(t.path || t.absolutePath || ''), disc: parseInt(t.discNumber, 10) || 0, tn: parseInt(t.trackNumber, 10) || 0 });
+          }
+        }
+        if (rows.length !== count) return;
+        var groups = [], map = {};
+        rows.forEach(function(x) {
+          var d = x.path.replace(/[\\\/][^\\\/]*$/, '').toLowerCase();
+          if (!map[d]) { map[d] = []; groups.push(map[d]); }
+          map[d].push(x);
+        });
+        var order = [];
+        groups.forEach(function(g) {
+          g.slice().sort(function(a, b) {
+            if (a.disc !== b.disc) return a.disc - b.disc;
+            if (a.tn > 0 && b.tn > 0 && a.tn !== b.tn) return a.tn - b.tn;
+            if ((a.tn > 0) !== (b.tn > 0)) return a.tn > 0 ? -1 : 1;
+            return a.idx - b.idx;
+          }).forEach(function(x) { order.push(x.idx); });
+        });
+        var same = true;
+        for (var k = 0; k < order.length; k++) if (order[k] !== start + k) { same = false; break; }
+        if (same) return;
+        var tc = await invoke('playlist.getTrackCount', { playlist: pl });
+        var total = tc && tc.count != null ? Number(tc.count) : NaN;
+        if (!(total >= start + count)) return;
+        var newOrder = [];
+        for (var n = 0; n < total; n++) newOrder.push(n);
+        for (var j = 0; j < order.length; j++) newOrder[start + j] = order[j];
+        var rr = await invoke('playlist.reorder', { playlist: pl, newOrder: newOrder });
+        if (rr && rr.success === false) return;
+        this._schedulePlRefresh();
+      } catch (e) {}
     },
     _plAddFilesDialog: async function() {
       if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
@@ -14096,20 +14162,15 @@
           return;
         }
         const chk = r => { if (r && r.success === false) throw new Error(String(r.error || 'failed')); return r; };
-        let idx = this.curPl;
-        if ((await this._isPlLocked(idx)) || (await this._isPlProtected(idx))) {
-          const cr = await invoke('playlist.create', { name: `${label}: ${value}` });
-          idx = cr && (cr.index != null ? cr.index : cr.playlist);
-          if (idx == null) throw new Error('create');
-          const ar = await invoke('playlist.addHandles', { playlist: idx, handles: plainH(handles) });
-          if (ar && ar.success === false) { await invoke('playlist.remove', { playlist: idx }).catch(() => {}); throw new Error('add'); }
-          this.curPl = idx;
-          this._savePl();
-          await invoke('playlist.setActive', { playlist: idx });
-        } else {
-          chk(await invoke('playlist.clear'));
-          chk(await invoke('playlist.addHandles', { handles: plainH(handles) }));
-        }
+        // 库里双击：不管当前列表是否锁定，一律送到“默认播放列表”（清空后放入并播放）
+        await this._redirectToDefault(true);
+        const act = await invoke('playlist.getActive');
+        const idx = act && (act.playlist != null ? act.playlist : act.index);
+        if (idx == null || !this._isDefaultPlName(act.name) || (await this._isPlLocked(idx))) throw new Error('default');
+        this.curPl = idx;
+        this._savePl();
+        chk(await invoke('playlist.clear', { playlist: idx }));
+        chk(await invoke('playlist.addHandles', { playlist: idx, handles: plainH(handles) }));
         await this.refreshPlList();
         await this.refreshPl();
         const navBtn = document.querySelector('.nav-item[data-view="playlist"]');
@@ -14961,6 +15022,18 @@
             this._onPlActivated(Number(idx));
           }).catch(function() {});
         }, ms));
+      });
+      // 加入文件夹（添加文件夹按钮 / 拖放 / 从资源管理器双击打开）后按碟号、轨号整理新加入的曲目
+      onEvent('playlist:itemsAdded', d => {
+        if (!d || d.playlist === undefined || !(Number(d.count) > 1)) return;
+        var pl = Number(d.playlist), ctx = this._plSortCtx;
+        var byCtx = ctx && Date.now() < ctx.until && ctx.pl === pl;
+        if (byCtx) {
+          ctx.until = Math.min(ctx.until, Date.now() + 3000);          // 同一批的后续事件还接得上，之后不再算
+          this._plSortAdded(pl, d.start, d.count, false);
+        } else if (Date.now() - _lastMutAt > 4000) {
+          this._plSortAdded(pl, d.start, d.count, true);               // 外部添加：只整理默认播放列表
+        }
       });
       let libRefreshTimer = null;
       const refreshLibDebounced = () => {
@@ -15927,6 +16000,7 @@
       }
       const act = await invoke('playlist.getActive');
       prevIdx = (act && act.index !== undefined) ? act.index : -1;
+      this._ctxPrevPl = prevIdx;   // 菜单期间活动列表会换成临时列表；“添加到当前播放列表”要认的是用户原来的那个
       const res = await invoke('playlist.createAutoplaylist', { name: '_fb2k_lib_menu', query: String(query) });
       tmpIdx = (res && res.index !== undefined) ? res.index : -1;
       if (tmpIdx < 0) return { tmpIdx: -1, prevIdx };
@@ -15972,18 +16046,19 @@
     },
     _buildSelfPlaylistItems(query, name) {
       var self = this;
+      var tgt = this._ctxPrevPl;   // 菜单生成时的用户列表（建临时列表之前的活动列表）
       return [
         {
           label: T('发送到当前播放列表'),
-          _onClick: function() { self._sendToCurrentPlaylist(query, true); },
+          _onClick: function() { self._sendToCurrentPlaylist(query, true, tgt); },
         },
         {
           label: T('添加到当前播放列表'),
-          _onClick: function() { self._sendToCurrentPlaylist(query, false); },
+          _onClick: function() { self._sendToCurrentPlaylist(query, false, tgt); },
         },
         {
           label: T('发送到新建播放列表'),
-          _onClick: function() { self._sendToNewPlaylist(query); },
+          _onClick: function() { self._sendToNewPlaylist(query, name); },
         },
         {
           label: T('创建智能列表'),
@@ -16042,7 +16117,7 @@
     },
     // “打开 / 添加文件”类命令统一送到“默认播放列表”（不存在则新建）并设为活动列表；默认列表不可上锁，
     // 所以内容永远不会写进受保护的列表。已经在默认列表里则什么都不做。返回 true = 发生了切换
-    async _redirectToDefault() {
+    async _redirectToDefault(quiet) {
       try {
         var arr = plListFrom(await invoke('playlist.getAll'));
         var act = await invoke('playlist.getActive');
@@ -16060,7 +16135,7 @@
         await invoke('playlist.setActive', { playlist: idx });
         this.curPl = idx;
         try { this.refreshPlList(); } catch (e) {}
-        toast(T('已送到“默认播放列表”'), 'info', 3500);
+        if (!quiet) toast(T('已送到“默认播放列表”'), 'info', 3500);
         return true;
       } catch (e) { return false; }
     },
@@ -16098,6 +16173,7 @@
       }).then(function(locked) {
         if (locked === -1) return -1;
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return -1; }
+        self._plSortCtxSet(pl, 30000);
         // 插件返回的“已添加数”只是请求数，读不了的文件也会被算进去，所以以列表实际增加的曲目数为准
         var count = function() { return invoke('playlist.getTrackCount', { playlist: pl }).then(function(r) { return r && r.count != null ? Number(r.count) : (r && r.trackCount != null ? Number(r.trackCount) : null); }).catch(function() { return null; }); };
         return count().then(function(before) {
@@ -16235,15 +16311,15 @@
         return out.length ? out : null;
       }).catch(function() { return null; });
     },
-    _sendToCurrentPlaylist(query, replace) {
+    _sendToCurrentPlaylist(query, replace, tgt) {
       if (!query) return;
       var self = this;
-      self._queryAllHandles(query).then(function(handles) { self._sendHandlesToCurrentPlaylist(handles, replace); });
+      self._queryAllHandles(query).then(function(handles) { self._sendHandlesToCurrentPlaylist(handles, replace, tgt); });
     },
-    _sendToNewPlaylist(query) {
+    _sendToNewPlaylist(query, name) {
       if (!query) return;
       var self = this;
-      self._queryAllHandles(query).then(function(handles) { self._sendHandlesToNewPlaylist(handles); });
+      self._queryAllHandles(query).then(function(handles) { self._sendHandlesToNewPlaylist(handles, name); });
     },
     // 右键“创建智能列表”：与旧版双击一致（同名先删、带排序、等填充后再刷新），只是不开始播放。
     async _createSmartList(query, name) {
@@ -16287,7 +16363,7 @@
         },
         {
           label: T('发送到新建播放列表'),
-          _onClick: function() { self._sendHandlesToNewPlaylist(handles); },
+          _onClick: function() { self._sendHandlesToNewPlaylist(handles, name); },
         },
         {
           label: T('创建智能列表'),
@@ -16351,29 +16427,43 @@
         toast('粘贴失败', 'error');
       }
     },
-    _sendHandlesToCurrentPlaylist(handles, replace) {
+    _sendHandlesToCurrentPlaylist(handles, replace, tgt) {
       handles = cleanAddHandles(handles);
       if (!handles.length) return;
       var self = this;
+      var pl = (tgt != null && tgt >= 0) ? tgt : self.curPl;   // 目标 = 用户原来的列表（不是菜单用的临时列表）
       var chk = function(r) { if (r && r.success === false) throw new Error(String(r.error || 'failed')); return r; };
-      self._isPlLocked(self.curPl).then(function(locked) {
+      self._isPlLocked(pl).then(function(locked) {
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return; }
-        return (replace ? self._plProtBlock(self.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。')) : Promise.resolve(false)).then(function(blocked) {
+        return self._plProtBlock(pl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。')).then(function(blocked) {
         if (blocked) return;
-        var p = replace ? invoke('playlist.clear').then(chk) : Promise.resolve();
-        return p.then(function() { return invoke('playlist.addHandles', { handles: plainH(handles) }); }).then(chk).then(function() {
+        var p = replace ? invoke('playlist.clear', { playlist: pl }).then(chk) : Promise.resolve();
+        return p.then(function() { return invoke('playlist.addHandles', { playlist: pl, handles: plainH(handles) }); }).then(chk).then(function() {
           self._goToPlaylist(!replace);   // 添加：留在媒体库，方便继续选；发送（替换）：转到播放列表
           toast(replace ? '已发送到当前播放列表' : '已添加到当前播放列表', 'success');
-          if (replace) { self._warnIfShort(self.curPl, handles); self._hintIfUnread(self.curPl); }
+          if (replace) { self._warnIfShort(pl, handles); self._hintIfUnread(pl); }
         });
         });
       }).catch(function() { toast('添加到播放列表失败', 'error'); });
     },
-    _sendHandlesToNewPlaylist(handles) {
+    // 新建列表的名字：沿用库里双击新建时的“类型: 名称”写法（专辑: … / 艺术家: … / 流派: … / 文件夹: … / 曲目: …）；重名时加序号
+    async _newPlName(handles, name) {
+      var n = String(name || '').trim();
+      var base = function(h) { return String((h && h.path) || '').replace(/\|subsong:\d+$/i, '').split(/[\\\/]/).pop().replace(/\.[^.]+$/, ''); };
+      if (!n || n === '媒体库') n = '曲目: ' + base(handles[0]) + (handles.length > 1 ? ' 等 ' + handles.length + ' 首' : '');
+      else if (n === '搜索结果') { var q = ($('#searchInput') && $('#searchInput').value || '').trim(); n = q ? '搜索结果: ' + q : '搜索结果'; }
+      n = n.replace(/\s+/g, ' ').slice(0, 80) || 'New playlist';
+      try {
+        var have = new Set(plListFrom(await invoke('playlist.getAll')).map(function(x) { return String(x.name == null ? '' : x.name); }));
+        if (have.has(n)) { var k = 2; while (have.has(n + ' (' + k + ')')) k++; n = n + ' (' + k + ')'; }
+      } catch (e) {}
+      return n;
+    },
+    _sendHandlesToNewPlaylist(handles, name) {
       handles = cleanAddHandles(handles);
       if (!handles.length) return;
       var self = this;
-      invoke('playlist.create', { name: 'New playlist' }).then(function(r) {
+      this._newPlName(handles, name).then(function(nm) { return invoke('playlist.create', { name: nm }); }).then(function(r) {
         var idx = r && (r.index != null ? r.index : r.playlist);
         if (idx == null) throw new Error('create');
         return invoke('playlist.addHandles', { playlist: idx, handles: plainH(handles) }).then(function(ar) {

@@ -573,7 +573,7 @@
           <ul class="about-list about-features">
             <li><span class="ab-icon svg-icon" data-icon="play"></span><span class="ab-text"><span data-i18n="Foobar2000 正在播放（经典/侧栏/沉浸/歌词/旋转CD/星光频谱/极简大字/山脉频谱 八种布局）">Foobar2000 正在播放（经典/侧栏/沉浸/歌词/旋转CD/星光频谱/极简大字/山脉频谱 八种布局）</span> <span data-i18n="（点击标题栏软件名进入）">（点击标题栏软件名进入）</span></span></li>          
             <li><span class="ab-icon svg-icon" data-icon="lib"></span><span class="ab-text"><span data-i18n="媒体库浏览（专辑/艺术家/流派/文件夹）">媒体库浏览（专辑/艺术家/流派/文件夹）</span> <span data-i18n="（双击发送到当前播放列表并播放，右键可创建智能列表）">（双击发送到当前播放列表并播放，右键可创建智能列表）</span></span></li>
-            <li><span class="ab-icon svg-icon" data-icon="playlist"></span><span class="ab-text"><span>播放列表（虚拟滚动 + 专辑分组 + 网格视图）</span></span></li>
+            <li><span class="ab-icon svg-icon" data-icon="playlist"></span><span class="ab-text"><span>播放列表（虚拟滚动 + 专辑分组 + 网格视图）</span> <span data-i18n="（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）">（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）</span></span></li>
             <li><span class="ab-icon svg-icon" data-icon="queue"></span><span class="ab-text">播放队列管理</span></li>
             <li><span class="ab-icon svg-icon" data-icon="search"></span><span class="ab-text">全局搜索</span></li>
             <li><span class="ab-icon svg-icon" data-icon="lyric"></span><span class="ab-text"><span data-i18n="歌词显示（播放视图歌词已内置；悬浮歌词、桌面歌词需另装 ESLyric 组件）">歌词显示（播放视图歌词已内置；悬浮歌词、桌面歌词需另装 ESLyric 组件）</span></span></li>
@@ -601,6 +601,7 @@
             <li><kbd>M</kbd> 静音切换</li>
             <li><kbd>↑</kbd> <kbd>↓</kbd> 音量增减</li>
             <li><kbd>←</kbd> <kbd>→</kbd> 上一首 / 下一首</li>
+            <li><kbd>Ctrl</kbd> + <kbd>←</kbd> <kbd>→</kbd> 上一组 / 下一组</li>
           </ul>
         </div>
         <div class="about-group">
@@ -646,6 +647,7 @@
         </div>
         <div class="settings-group">
           <h3 data-i18n="常规">常规</h3>
+          <div class="settings-hint" data-i18n="请先将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，再进行下面的设置。">请先将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，再进行下面的设置。</div>
           <label>启动时显示:
             <select id="selStartView">
               <option value="nowplaying">正在播放</option>
@@ -949,7 +951,7 @@
 <script src="js/ui-scale.js?v=7"></script>
 <script src="js/icons.js?v=10"></script>
 
-<script src="js/i18n.js?v=155"></script>
+<script src="js/i18n.js?v=167"></script>
 <script src="js/i18n-ru.js?v=9"></script>
 <script src="js/i18n-de.js?v=8"></script>
 <script src="js/i18n-fr.js?v=7"></script>
@@ -963,7 +965,7 @@
 
 <script src="js/win-snap.js?v=1"></script>
 <script src="js/menu-i18n.js?v=8"></script>
-<script src="js/app.js?v=692"></script>
+<script src="js/app.js?v=712"></script>
 
 
 <script src="js/auto-lyrics.js?v=48"></script>

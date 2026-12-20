@@ -1684,7 +1684,7 @@
             toast('默认列表不可删除', 'error');
             return;
           }
-          if (await this._plProtBlock(this.curPl, '该列表已设保护，不能删除。点列表下拉里的锁头可解除')) return;
+          if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
         } catch (e) {}
         if (await fpConfirm(T('删除？'))) {
           await invoke('playlist.remove', { playlist: this.curPl });
@@ -1744,7 +1744,7 @@
         }
       });
       $('#btnClearPlaylist')?.addEventListener('click', async () => {
-        if (await this._plProtBlock(this.curPl, '该列表已设保护，不能清空。点列表下拉里的锁头可解除')) return;
+        if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
         try {
           const info = await invoke('playlist.isAutoplaylist', { playlist: this.curPl });
           if (info && info.isAutoplaylist) {
@@ -7104,6 +7104,8 @@
         if (e.code === 'ArrowUp') { e.preventDefault(); this.vol = Math.min(100, this.vol + 2); this.updVol(); invoke('playback.setVolume', { volume: this.volToApi(this.vol) }).catch(() => {}); }
         if (e.code === 'ArrowDown') { e.preventDefault(); this.vol = Math.max(0, this.vol - 2); this.updVol(); invoke('playback.setVolume', { volume: this.volToApi(this.vol) }).catch(() => {}); }
       });
+      // 保留给页面的按键（页面刷新后会清空，所以每次启动都要重设）
+      try { invoke('keyboard.setReservedKeys', { keys: ['Ctrl+O'] }).catch(function() {}); } catch (e) {}
       document.addEventListener('keydown', e => {
         if (e.target.tagName === 'INPUT') return;
         // 单字母快捷键只认“不带 Ctrl/Alt/Win”的按键（否则 Ctrl+S 保存列表时会连带触发“停播”）
@@ -7116,6 +7118,12 @@
         if (_k === 'q' || _k === 'Q') { e.preventDefault(); this._activateView('queue'); }
         if (_k === 'b' || _k === 'B') { e.preventDefault(); $('#btnSidebarToggle')?.click(); }
         if (_k === 'n' || _k === 'N') { e.preventDefault(); this._activateView('nowplaying'); }
+        // Ctrl+O：foobar2000 自带“打开”会写进活动列表，绕过列表保护。这里把它保留给页面（见下面的 setReservedKeys），
+        // 改走主题自己的“添加文件”（受保护的列表会被拦下）
+        if ((e.key === 'o' || e.key === 'O') && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          e.preventDefault();
+          this._plAddFilesDialog();
+        }
         if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
           e.preventDefault();
           this._plAddFilesDialog();
@@ -9128,6 +9136,7 @@
           if (!activeIsBuffer && !(delGuard && !this._isDefaultPlName(activeName))) {
             this.curPl = active.index;
             sel.value = active.index;
+            try { if (sel.dataset && sel.dataset.customSelect) this._refreshCustomSelect(sel); } catch (e) {}
             this._userPl = active.index;
             this._savePl();
           }
@@ -9198,7 +9207,7 @@
           if (done) cb(false);
           return;
         }
-        if (await this._plProtBlock(plIndex, '该列表已设保护，不能删除。点列表下拉里的锁头可解除')) { if (done) cb(false); return; }
+        if (await this._plProtBlock(plIndex, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) { if (done) cb(false); return; }
         if (!(await fpConfirm(Tf('删除列表「{0}」？', tName)))) { if (done) cb(false); return; }
         await invoke('playlist.remove', { playlist: plIndex });
         toast('已删除', 'success');
@@ -10696,7 +10705,6 @@
     },
     _plAddViaMenu: async function(kind) {
       var self = this;
-      await this._redirectToDefault();
       var cmd = await resolveMenuCommand(
         kind === 'folder'
           ? [[/add\s*folder/i], [/添加(文件夹|目录)/]]
@@ -10733,6 +10741,36 @@
       return true;
     },
     // playlist:itemsAdded 到达：若刚由 O / Ctrl+O 发起添加，则切到播放列表页并提示数量
+    // 活动播放列表变了：主题的当前列表跟过去（缓冲列表、删除后的跳转保护除外）
+    _onPlActivated: function(plIndex) {
+      (async () => {
+          var name = '';
+          try {
+            var all = await invoke('playlist.getAll');
+            plListFrom(all).forEach(function(pl) {
+              if (pl.index === plIndex) name = String(pl.name == null ? '' : pl.name).trim();
+            });
+          } catch (e) {}
+          if (this._isBufferPlName(name) || (await this._isBufferPlIndex(plIndex))) {
+            return;
+          }
+          if (this._plDeleteJumpGuard && Date.now() < this._plDeleteJumpGuard) {
+            if (!this._isDefaultPlName(name)) {
+              return;
+            }
+            this._plDeleteJumpGuard = 0;
+          }
+          this.curPl = plIndex;
+          this._savePl();
+          const sel = $('#playlistSelect');
+          if (sel) {
+            sel.value = plIndex;
+            // 下拉框是自绘的（原生 select 藏在后面），只改 value 看不到变化，要让自绘的标签也刷新
+            try { if (sel.dataset && sel.dataset.customSelect) this._refreshCustomSelect(sel); } catch (e) {}
+          }
+          this._schedulePlRefresh();
+        })();
+    },
     _onPlItemsAddedJump: function() {
       var j = this._plAddJump;
       if (!j || Date.now() > j.until) { this._plAddJump = null; return; }
@@ -10748,12 +10786,14 @@
       }, 700);
     },
     _plAddFilesDialog: async function() {
+      if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
       if (await this._plAddViaMenu('files')) return;
       return this._plAddFilesLegacy();
     },
     // 添加文件夹：开关（cueFilterOn）开时，主题自己选目录、扫描并剔除整轨与 CUE 分轨的重复，不依赖 foo_cuefixer；
     // 关时执行 foobar2000 菜单里的“添加文件夹”，不做过滤（找不到命令时退回主题的方式）。
     _plAddFolderDialog: async function() {
+      if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
       if (!cueFilterOn() && await this._plAddViaMenu('folder')) return;
       return this._plAddFolderLegacy();
     },
@@ -10766,7 +10806,7 @@
       await this._plRemoveTracks(this.curPl, idxs);
     },
     _plRemoveTracks: async function(playlistIdx, indices) {
-      if (await this._plProtBlock(playlistIdx, '该列表已设保护，不能移出曲目。点列表下拉里的锁头可解除')) return;
+      if (await this._plProtBlock(playlistIdx, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
       var before = null;
       try {
         before = await invoke('playlist.getTrackCount', { playlist: playlistIdx }).catch(function() { return null; });
@@ -14901,31 +14941,26 @@
       onEvent('playlist:itemsReordered', () => this._schedulePlRefresh());
       onEvent('playlist:itemsReplaced', () => this._schedulePlRefresh());
       onEvent('metadb:changed', () => this._schedulePlRefresh());
+      // 这个事件的内容是 { newIndex, oldIndex, newGuid }（没有 playlist 字段），以前按 d.playlist 取值，所以一直没生效
       onEvent('playlist:activated', d => {
-        if (d.playlist === undefined) return;
-        (async () => {
-          var name = '';
-          try {
-            var all = await invoke('playlist.getAll');
-            plListFrom(all).forEach(function(pl) {
-              if (pl.index === d.playlist) name = String(pl.name == null ? '' : pl.name).trim();
-            });
-          } catch (e) {}
-          if (this._isBufferPlName(name) || (await this._isBufferPlIndex(d.playlist))) {
-            return;
-          }
-          if (this._plDeleteJumpGuard && Date.now() < this._plDeleteJumpGuard) {
-            if (!this._isDefaultPlName(name)) {
-              return;
-            }
-            this._plDeleteJumpGuard = 0;
-          }
-          this.curPl = d.playlist;
-          this._savePl();
-          const sel = $('#playlistSelect');
-          if (sel) sel.value = d.playlist;
-          this._schedulePlRefresh();
-        })();
+        var idx = d && (d.newIndex != null ? d.newIndex : d.playlist);
+        if (idx != null && Number(idx) >= 0 && Number(idx) !== Number(this.curPl)) this._onPlActivated(Number(idx));
+      });
+      // 从资源管理器双击打开文件时，foobar2000 会把文件加进默认列表并把它设为活动列表，但不一定发“列表已激活”事件；
+      // 所以有曲目被加进别的列表时，再问一次现在的活动列表是哪个，不一样就跟过去
+      onEvent('playlist:itemsAdded', d => {
+        if (!d || d.playlist === undefined || Number(d.playlist) === Number(this.curPl) || this._plAddJump) return;
+        // 激活可能比“曲目已加入”晚一点才发生，分几次问，一旦发现活动列表变了就切过去
+        var tries = [150, 500, 1200, 2500], done = false;
+        tries.forEach(ms => setTimeout(() => {
+          if (done) return;
+          invoke('playlist.getActive').then(a => {
+            var idx = a && (a.index != null ? a.index : a.playlist);
+            if (done || idx == null || Number(idx) === Number(this.curPl)) return;
+            done = true;
+            this._onPlActivated(Number(idx));
+          }).catch(function() {});
+        }, ms));
       });
       let libRefreshTimer = null;
       const refreshLibDebounced = () => {
@@ -16040,8 +16075,8 @@
       try { act = await invoke('playlist.getActive'); idx = act && (act.playlist != null ? act.playlist : act.index); } catch (e) { return false; }
       if (isOpen) { await this._redirectToDefault(); return false; }
       if (idx == null || !(await this._isPlProtected(idx))) return false;
-      if (isAdd) { toast(T('当前列表已设保护，不能添加内容。请先切换到其他列表再添加'), 'error', 5000); return true; }
-      toast(T('该列表已设保护，不能执行此操作。点列表下拉里的锁头可解除'), 'error', 5000);
+      if (isAdd) { toast(T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'), 'error', 5000); return true; }
+      toast(T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'), 'error', 5000);
       return true;
     },
     _isPlLocked(plIdx) {
@@ -16057,9 +16092,51 @@
       var self = this;
       var pl = playlist != null ? playlist : this.curPl;
       if (!Array.isArray(paths) || !paths.length) return Promise.resolve(0);
-      return this._isPlLocked(pl).then(function(locked) {
+      return this._plProtBlock(pl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。')).then(function(blocked) {
+        if (blocked) return -1;
+        return self._isPlLocked(pl);
+      }).then(function(locked) {
+        if (locked === -1) return -1;
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return -1; }
-        return self._plAddPathsSmartInner(paths, pl);
+        // 插件返回的“已添加数”只是请求数，读不了的文件也会被算进去，所以以列表实际增加的曲目数为准
+        var count = function() { return invoke('playlist.getTrackCount', { playlist: pl }).then(function(r) { return r && r.count != null ? Number(r.count) : (r && r.trackCount != null ? Number(r.trackCount) : null); }).catch(function() { return null; }); };
+        return count().then(function(before) {
+          return self._plAddPathsSmartInner(paths, pl).then(function(reported) {
+            if (before == null) return reported;
+            var settle = function(tries) {
+              return count().then(function(after) {
+                if (after == null) return reported;
+                if (after - before > 0 || tries <= 0) return Math.max(0, after - before);
+                return new Promise(function(res) { setTimeout(res, 300); }).then(function() { return settle(tries - 1); });
+              });
+            };
+            return settle(2).then(function(n) {
+              if (n > 0 || self._plAddErr === 'PERMISSION_DENIED') return n;
+              // 一首都没进去：逐个文件、换几种写法重试一次（foobar 自己能打开的文件，换个写法有时就能加进去）
+              var files = paths.map(function(x) { return String(x || '').replace(/^file:\/{1,3}/i, '').trim(); })
+                .filter(function(x) { return /\.(mp3|flac|wav|ape|m4a|m4b|m4p|aac|ogg|oga|opus|wma|wv|aif|aiff|tta|tak|mpc|dsf|dff|mp4|iso)$/i.test(x); });
+              var got = 0, seq = Promise.resolve();
+              files.forEach(function(f) {
+                seq = seq.then(function() {
+                  var forms = [f, 'file://' + f, f.replace(/\\/g, '/')];
+                  var k = Promise.resolve(false);
+                  forms.forEach(function(form) {
+                    k = k.then(function(done) {
+                      if (done) return true;
+                      return count().then(function(b) {
+                        return invoke('playlist.addPaths', { paths: [form], playlist: pl }).catch(function() {})
+                          .then(function() { return count(); })
+                          .then(function(a) { if (a != null && b != null && a > b) { got += a - b; return true; } return false; });
+                      });
+                    });
+                  });
+                  return k;
+                });
+              });
+              return seq.then(function() { return got; });
+            });
+          });
+        });
       });
     },
     _plAddPathsSmartInner(paths, pl) {
@@ -16076,6 +16153,8 @@
         else dirPaths.push(p);
       });
       var total = 0;
+      self._plAddErr = '';
+      self._plAddErrMsg = '';
       var chain = Promise.resolve();
       if (subHandles.length) {
         chain = chain.then(function() {
@@ -16087,8 +16166,10 @@
       if (filePaths.length) {
         chain = chain.then(function() {
           return invoke('playlist.addPaths', { paths: filePaths, playlist: pl }).then(function(r) {
+            // 插件对被拒绝的请求是“正常返回 success:false”，不是抛错，必须看这个字段，否则会把失败当成成功
+            if (r && r.success === false) { self._plAddErr = r.code || r.error || 'ERROR'; self._plAddErrMsg = r.error || ''; return; }
             total += (r && r.added != null ? r.added : filePaths.length);
-          }).catch(function() {});
+          }).catch(function(e) { self._plAddErr = (e && (e.code || e.message)) || String(e); self._plAddErrMsg = (e && e.message) || ''; });
         });
       }
       dirPaths.forEach(function(dir) {
@@ -16232,12 +16313,13 @@
         var lockedSrc = false;
         try { lockedSrc = await this._isPlLocked(this.curPl); } catch (e) {}
         if (lockedSrc) { toast('播放列表已锁定，无法剪切，可以用 Ctrl+C 复制', 'error'); return; }
-        if (await this._plProtBlock(this.curPl, '该列表已设保护，不能剪切，可以用 Ctrl+C 复制')) return;
+        if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
       }
       this._plClip = { handles: handles, cut: !!isCut, pl: this.curPl };
       toast(Tf(isCut ? '已剪切 {0} 首，到目标列表按 Ctrl+V 粘贴' : '已复制 {0} 首，到目标列表按 Ctrl+V 粘贴', handles.length), 'success');
     },
     async _plPasteTracks() {
+      if (await this._plProtBlock(this.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。'))) return;
       var clip = this._plClip;
       if (!clip || !clip.handles || !clip.handles.length) { toast('剪贴板里没有曲目，先选中曲目按 Ctrl+C', 'info'); return; }
       var self = this, target = this.curPl;
@@ -16276,7 +16358,7 @@
       var chk = function(r) { if (r && r.success === false) throw new Error(String(r.error || 'failed')); return r; };
       self._isPlLocked(self.curPl).then(function(locked) {
         if (locked) { toast('智能列表锁定，无法添加', 'error'); return; }
-        return (replace ? self._plProtBlock(self.curPl, '该列表已设保护，不能替换内容，可改用“添加到当前播放列表”') : Promise.resolve(false)).then(function(blocked) {
+        return (replace ? self._plProtBlock(self.curPl, T('当前列表被锁定，请先解锁，或切换到其它列表进行操作。')) : Promise.resolve(false)).then(function(blocked) {
         if (blocked) return;
         var p = replace ? invoke('playlist.clear').then(chk) : Promise.resolve();
         return p.then(function() { return invoke('playlist.addHandles', { handles: plainH(handles) }); }).then(chk).then(function() {
@@ -16745,7 +16827,11 @@
         App._activateView('playlist');
         if (added < 0) return;
         App.refreshPl();
-        toast(Tf('已添加 {0} 首', added), 'success');
+        if (added === 0) {
+          if (App._plAddErr === 'PERMISSION_DENIED') toast('插件的路径安全策略拒绝了这个位置（系统盘上不在白名单内）。把文件放到媒体库文件夹或其他盘符下再拖入', 'warning');
+          else toast(App._plAddErr ? Tf('添加失败: {0}', App._plAddErrMsg || App._plAddErr) : Tf('没有添加成功：拖入的 {0} 个文件无法读取或格式不受支持', paths.length), 'warning');
+        }
+        else toast(Tf('已添加 {0} 首', added), 'success');
       } catch (err) {
         var dt = e.dataTransfer;
         if (dt && dt.files && dt.files.length) {

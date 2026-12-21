@@ -2181,6 +2181,9 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   font-weight: normal;
 }
 .pl-track.playing .pl-left > span[data-col="index"] { color: var(--accent-primary); }
+/* 正在播放的行里，码率、格式不加粗：半粗字重的字宽和常规不同，右对齐/居中的列会和其它行错位 */
+.pl-track.playing .pl-left > span[data-col="bitrate"],
+.pl-track.playing .pl-left > span[data-col="format"] { font-weight: 400; }
 .pl-track .pl-left > span[data-col="title"] {
   flex: var(--col-title-g, 4) 0 0;
 }

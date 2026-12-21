@@ -2,14 +2,14 @@ Upgrade Log:
 
 
 FPrism_XY v1.82 (2026-12-21)
-修复在媒体库里删除磁盘文件后，库视图里已删除的条目仍然留着的问题：foobar2000 确认删除、库移除条目后，视图自动刷新，并保持已展开的文件夹和滚动位置；有搜索结果时也同步刷新；
+修复在媒体库里删除磁盘文件后，库视图不自动刷新的问题：foobar2000 确认删除、库移除条目后，视图自动刷新，并保持已展开的文件夹和滚动位置；有搜索结果时也同步刷新；
 修复播放到不存在的文件、跳到下一首后，有封面的专辑偶尔读不到封面的问题：连续换歌时只采用最新一次的读取结果，读不到时对同一首再读一次；
-调整切歌时背景封面的淡入淡出：起点为 100% 旧封面，终点为 100% 新封面（之前起点约为 60/40）；
-调整播放列表保护按钮的图标：已保护显示上锁，未保护显示打开的锁；
-调整双击播放列表曲目的选中状态：双击播放后不再把这首留在选中状态，播到下一首后原曲不会显示为选中；
-调整切换主题的过渡：整个界面做交叉淡入淡出（1 秒，起点为 100% 旧界面，终点为 100% 新界面）；
+修复双击播放列表曲目的选中状态：双击播放后不再把这首置为选中状态，播到下一首后原曲不会显示为选中；
 增加按 Esc 清除播放列表中曲目的选中状态（有弹窗、菜单或下拉面板打开时不起作用），并在关于页的快捷键说明里加入此项；
+增加未上锁的图标，与上锁图标切换，用于播放列表保护状态的显示；
 增加右击标题栏的软件图标，在当前主题与上一个主题之间来回切换（关于页的快捷键说明里加入此项）。
+优化切歌时背景封面的淡入淡出：起点为 100% 旧封面，终点为 100% 新封面（之前起点约为 60/40）；
+优化切换主题的过渡：整个界面做交叉淡入淡出（1 秒，起点为 100% 旧界面，终点为 100% 新界面）；
 
 FPrism_XY v1.81 (2026-12-20)
 修复媒体库里右键“添加到当前播放列表”可以写进被锁定列表的问题（单曲、文件夹、专辑等都已拦截；菜单临时列表曾导致保护检查认错了列表）；
@@ -195,14 +195,14 @@ FPrism_XY v1.23 (2026-12-08)
 
 FPrism_XY v1.82 (2026-12-21)
 
-Fixed entries staying in the library view after their files were deleted from disk: once foobar2000 confirms the deletion and the library removes the items, the view refreshes automatically, keeping expanded folders and scroll position; search results refresh too.
+Fixed the library view not refreshing automatically after files were deleted from disk: once foobar2000 confirms the deletion and the library removes the items, the view refreshes automatically, keeping expanded folders and scroll position; search results refresh too.
 Fixed the cover occasionally not loading for an album track right after skipping a missing file: when tracks change in quick succession only the latest result is used, and a failed read is retried once for the same track.
-Changed the background cover crossfade on track change: it now runs from 100% old cover to 100% new cover (it used to start at roughly 60/40).
-Changed the playlist protection button icon: a closed lock when protected, an open lock when not.
-Changed the selection state after double-clicking a playlist track to play it: the track is no longer left selected, so it does not show as selected after playback moves on.
-Changed the theme switch transition: the whole interface now crossfades (1 second, from 100% old interface to 100% new interface).
+Fixed the selection state after double-clicking a playlist track to play it: the track is no longer set as selected, so it does not show as selected after playback moves on.
 Added Esc to clear the track selection in the playlist (ignored while a dialog, menu or dropdown is open), and listed it in the About page shortcuts.
+Added an unlocked icon that alternates with the locked icon to show the playlist protection state.
 Added right-clicking the app icon in the title bar to switch back and forth between the current and the previous theme (listed in the About page shortcuts).
+Optimised the background cover crossfade on track change: it now runs from 100% old cover to 100% new cover (it used to start at roughly 60/40).
+Optimised the theme switch transition: the whole interface now crossfades (1 second, from 100% old interface to 100% new interface).
 
 FPrism_XY v1.81 (2026-12-20)
 

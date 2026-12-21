@@ -1122,7 +1122,10 @@
                   });
                   return;
                 }
-                runNative().catch(function(){}).then(function(){ closeCtxMenu(); });
+                runNative().catch(function(){}).then(function() {
+                  closeCtxMenu();
+                  // 删除磁盘文件后，库里的搜索结果自动刷新（foobar 把条目从库里移除需要一点时间，分两次刷）
+                });
               } else {
                 closeCtxMenu();
               }
@@ -7146,6 +7149,13 @@
           if (typeof this._closeMainMenu === 'function') this._closeMainMenu();
           const overlay = document.querySelector('[data-ctx-overlay]');
           if (overlay) overlay.remove();
+          // 没有菜单 / 弹窗要关时，Esc 清除播放列表里选中的曲目
+          else if (this._currentView === 'playlist' && this._plSelected && Object.keys(this._plSelected).length
+                   && !document.querySelector('.modal-mask, .fb-menu, .custom-select-panel[style*="block"]')) {
+            this._plSelected = {};
+            this._plLastIdx = null;
+            this._syncPlSelectionClasses();
+          }
         }
       });
     },
@@ -9187,6 +9197,9 @@
         btn.disabled = !guid || buf;
         btn.style.opacity = btn.disabled ? '0.35' : '';
         btn.classList.toggle('active', on);
+        // 已保护显示锁上的图标，未保护显示打开的锁
+        var ic = btn.querySelector('.svg-icon');
+        if (ic && ic.getAttribute('data-lockstate') !== (on ? '1' : '0')) { ic.innerHTML = icon(on ? 'lock' : 'unlock'); ic.setAttribute('data-lockstate', on ? '1' : '0'); }
         btn.setAttribute('data-tip', T(on ? '已保护，点击取消保护' : '未保护，点击保护此列表（防删除、防清空）'));
       } catch (e) {}
     },
@@ -12815,6 +12828,34 @@
         ct.innerHTML = '<div class="empty-state">' + T('媒体库加载失败') + '</div>';
       }
     },
+    // 库内容有变化（比如删了磁盘文件）后刷新当前库视图，并恢复文件夹的展开状态、滚动位置
+    async _libRefreshKeepState() {
+      if (this._libKeepBusy) return;
+      var ct = $('#libraryContainer');
+      if (!ct) return;
+      this._libKeepBusy = true;
+      try {
+        var tab = this._libLastTab || localStorage.getItem('fb2k_lib_tab') || 'folder';
+        var scrollEls = [ct, $('#libTree')].filter(Boolean);
+        var tops = scrollEls.map(function(e) { return e.scrollTop; });
+        var expanded = [];
+        (this._treeItems || []).forEach(function(n) { if (n && n.isDir && n.expanded && !n.isRoot) expanded.push({ rootId: n.rootId, pathId: n.pathId, depth: n.depth }); });
+        expanded.sort(function(a, b) { return a.depth - b.depth; });
+        this._libLastLoad = 0;
+        await this.refreshLib(tab);
+        if (tab === 'folder' && expanded.length) {
+          await new Promise(function(r) { setTimeout(r, 400); });
+          for (var i = 0; i < expanded.length; i++) {
+            var e = expanded[i];
+            var it = (this._treeItems || []).find(function(n) { return n && n.isDir && n.rootId === e.rootId && n.pathId === e.pathId && n.el && n.el.parentNode; });
+            if (it && !it.expanded) { try { await this._expandNode(it); } catch (er) {} }
+          }
+        }
+        var els = [ct, $('#libTree')].filter(Boolean);
+        els.forEach(function(el, k) { if (tops[k] != null) el.scrollTop = tops[k]; });
+        if (this._srAutoRefresh) this._srAutoRefresh();
+      } catch (e) {} finally { this._libKeepBusy = false; }
+    },
     async refreshLibFolder(ct) {
       ct.innerHTML = '';
       let tree = $('#libTree');
@@ -14797,7 +14838,8 @@
             const r = await invoke('library.search', { query: q, limit: 99999 });
             const items = r.tracks || r.items || [];
             const ct = $('#searchResults');
-            self._srSort = null;
+            var keepSr = self._srKeep; self._srKeep = null;     // 自动刷新：保留排序和滚动位置
+            if (!keepSr) self._srSort = null;
             if (!items.length) ct.innerHTML = '<div class="empty-state">' + T('未找到结果') + '</div>';
             var srHead = $('#srColHeader');
             if (srHead && !self._srRO && typeof ResizeObserver === 'function') { self._srRO = new ResizeObserver(function() { self._srFitCols(); }); self._srRO.observe(srHead); }
@@ -14978,8 +15020,16 @@
                 playEls(Array.prototype.slice.call(ct.querySelectorAll('.search-result-item.selected')));
               });
             }
+            if (keepSr) ct.scrollTop = keepSr.top;
           } catch (e) { $('#searchResults').innerHTML = '<div class="empty-state">' + T('搜索失败') + '</div>'; var h2 = $('#searchResultHeader'); if (h2) h2.style.display = 'none'; }
         }, 400);
+      };
+      // 库里删了文件 / 库内容有变化后，自动重新搜索一次（保留排序和滚动位置）
+      self._srAutoRefresh = function() {
+        var ct = $('#searchResults');
+        if (!ct || !input.value.trim() || !ct.querySelector('.search-result-item')) return;
+        self._srKeep = { top: ct.scrollTop };
+        doSearch();
       };
       self._imeSafe(input, doSearch);
       $('#btnSearch')?.addEventListener('click', doSearch);
@@ -15036,21 +15086,27 @@
         }
       });
       let libRefreshTimer = null;
-      const refreshLibDebounced = () => {
+      let libRemovedPending = false;
+      const refreshLibDebounced = (removed) => {
+        if (removed === true) libRemovedPending = true;
         clearTimeout(libRefreshTimer);
         libRefreshTimer = setTimeout(() => {
+          var wasRemoved = libRemovedPending; libRemovedPending = false;
           var libView = $('#view-library');
           var active = libView && libView.classList.contains('active');
           if (active) {
             this._libLoaded = false;
+            if (wasRemoved) this._libRefreshKeepState();      // 库里有条目被移除（如删了文件）且正在看库：马上刷新，并恢复展开的文件夹和滚动位置
           } else {
             try { this.refreshLib(this._libLastTab || 'folder'); }
             catch (e) { this._libLoaded = false;  }
           }
         }, 800);
       };
+      let srRefreshTimer = null;
+      const srRefreshDebounced = () => { clearTimeout(srRefreshTimer); srRefreshTimer = setTimeout(() => { if (typeof this._srAutoRefresh === 'function') this._srAutoRefresh(); }, 1200); };
       onEvent('library:itemsAdded', refreshLibDebounced);
-      onEvent('library:itemsRemoved', refreshLibDebounced);
+      onEvent('library:itemsRemoved', () => { refreshLibDebounced(true); srRefreshDebounced(); });
       onEvent('library:itemsModified', refreshLibDebounced);
       let _artChangedTimer = null;
       onEvent('metadb:changed', () => {

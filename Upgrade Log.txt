@@ -1,6 +1,11 @@
 Upgrade Log:
 
 
+FPrism_XY v1.82 (2026-12-21)
+修复在媒体库里删除磁盘文件后，库视图里已删除的条目仍然留着的问题：foobar2000 确认删除、库移除条目后，视图自动刷新，并保持已展开的文件夹和滚动位置；有搜索结果时也同步刷新；
+调整播放列表保护按钮的图标：已保护显示上锁，未保护显示打开的锁；
+增加按 Esc 清除播放列表中曲目的选中状态（有弹窗、菜单或下拉面板打开时不起作用），并在关于页的快捷键说明里加入此项。
+
 FPrism_XY v1.81 (2026-12-20)
 修复媒体库里右键“添加到当前播放列表”可以写进被锁定列表的问题（单曲、文件夹、专辑等都已拦截；菜单临时列表曾导致保护检查认错了列表）；
 修复 foobar2000 自带右键菜单里“发送 / 添加到播放列表”类命令可以写进被锁定列表的问题；
@@ -182,6 +187,12 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.82 (2026-12-21)
+
+Fixed entries staying in the library view after their files were deleted from disk: once foobar2000 confirms the deletion and the library removes the items, the view refreshes automatically, keeping expanded folders and scroll position; search results refresh too.
+Changed the playlist protection button icon: a closed lock when protected, an open lock when not.
+Added Esc to clear the track selection in the playlist (ignored while a dialog, menu or dropdown is open), and listed it in the About page shortcuts.
 
 FPrism_XY v1.81 (2026-12-20)
 

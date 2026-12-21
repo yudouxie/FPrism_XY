@@ -4624,3 +4624,7 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 
 /* 换主题时整个界面的交叉淡入（时长由 setTheme 写入 --vt-ms） */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--vt-ms, 1000ms); animation-timing-function: ease; }
+
+/* 换主题交叉淡入时，旧界面的截图里不要山脉等实时画布：否则淡出的旧曲线和新曲线叠在一起出现重影。
+   只在“拍旧界面截图”的那一刻隐藏（setTheme 在截图后、换主题前就会把 theme-vt 去掉），新界面里画布照常存在、层级和半透明封面的叠加关系都不变 */
+html.theme-vt #joy-terrain, html.theme-vt #joy-bands, html.theme-vt #joy-gonio, html.theme-vt #joy-tone { visibility: hidden; }

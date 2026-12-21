@@ -3217,11 +3217,12 @@
         try {
           this._themeVT = true;
           document.documentElement.style.setProperty('--vt-ms', '1000ms');
-          var _vt = document.startViewTransition(() => { this._themeVTApply = true; try { this.setTheme(name); } finally { this._themeVTApply = false; } });
-          var _vtDone = () => { this._themeVT = false; document.documentElement.style.removeProperty('--vt-ms'); };
+          document.documentElement.classList.add('theme-vt');   // 拍旧界面截图时先隐藏山脉等实时画布（见 style.css），回调里再去掉
+          var _vt = document.startViewTransition(() => { document.documentElement.classList.remove('theme-vt'); this._themeVTApply = true; try { this.setTheme(name); } finally { this._themeVTApply = false; } });
+          var _vtDone = () => { this._themeVT = false; document.documentElement.style.removeProperty('--vt-ms'); document.documentElement.classList.remove('theme-vt'); };
           _vt.finished.then(_vtDone, _vtDone);
           return;
-        } catch (eVt) { this._themeVT = false; }
+        } catch (eVt) { this._themeVT = false; document.documentElement.classList.remove('theme-vt'); }
       }
       // 离开旧主题前，把它当前这套设置存起来；进入新主题时读它自己那套（没存过就用出厂值）
       if (prev && prev !== name) { try { this._saveThemeProfile(prev); } catch (e) {} }

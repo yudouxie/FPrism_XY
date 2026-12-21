@@ -358,6 +358,14 @@
     try { op = parseFloat(window.FPrismStorage && window.FPrismStorage.getItem('fb2k_spec_opacity')); } catch (e) {}
     S.opacity = isFinite(op) ? 0.5 + 0.5 * Math.min(1, Math.max(0, op)) : 1;   // 频谱透明度设置（柔化后）
   }
+  // 换主题 / 换强调色时，马上重新读一次颜色：否则最多要等 500 ms 才变，和界面其它元素（立刻变）对不上，
+  // 在“换主题交叉淡入”里就是淡入到一半山脉才突然换色
+  try {
+    if (!window.__joyAccentObs) {
+      window.__joyAccentObs = new MutationObserver(function() { S.accentAt = 0; });
+      window.__joyAccentObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class'] });
+    }
+  } catch (e) {}
   function pushRow() {
     S.histHead = (S.histHead + ROWS - 1) % ROWS;
     var row = S.hist[S.histHead]; S.histCount = Math.min(ROWS, S.histCount + 1);

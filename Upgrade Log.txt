@@ -11,6 +11,7 @@ FPrism_XY v1.82 (2026-12-21)
 增加右击标题栏的软件图标，在当前主题与上一个主题之间来回切换（关于页的快捷键说明里加入此项）。
 优化切歌时背景封面的淡入淡出：起点为 100% 旧封面，终点为 100% 新封面（之前起点约为 60/40）；
 优化切换主题的过渡：整个界面做交叉淡入淡出（1 秒，起点为 100% 旧界面，终点为 100% 新界面）；
+优化切换主题时山脉视图的表现：旧、新曲线不再叠成重影，换色也不再慢半拍（最多慢 0.5 秒）。
 
 FPrism_XY v1.81 (2026-12-20)
 修复媒体库里右键“添加到当前播放列表”可以写进被锁定列表的问题（单曲、文件夹、专辑等都已拦截；菜单临时列表曾导致保护检查认错了列表）；
@@ -205,6 +206,7 @@ Added an unlocked icon that alternates with the locked icon to show the playlist
 Added right-clicking the app icon in the title bar to switch back and forth between the current and the previous theme (listed in the About page shortcuts).
 Optimised the background cover crossfade on track change: it now runs from 100% old cover to 100% new cover (it used to start at roughly 60/40).
 Optimised the theme switch transition: the whole interface now crossfades (1 second, from 100% old interface to 100% new interface).
+Optimised the mountain view during theme switches: old and new curves no longer overlap as a ghost image, and its colours now change immediately instead of lagging by up to half a second.
 
 FPrism_XY v1.81 (2026-12-20)
 

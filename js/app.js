@@ -8666,6 +8666,7 @@
       }
       const img = $('#albumCover');
       const smImg = $('#cb-cover-img');
+      var _myCov = this._coverReqId = (this._coverReqId || 0) + 1;   // 连续换歌（如跳过不存在的文件）时，只让最新一次写入封面
       this._coverUrl = null;
       this._pendingNcmCover = false;
       if (img) { img.classList.remove('show'); img.src = ''; img.onerror = null; }
@@ -8689,6 +8690,7 @@
           if (!window.__ncmCoverTs) this._pendingNcmCover = true;
         } else {
           var r = await this._getCurArtCached('front');
+          if (_myCov !== this._coverReqId) return;
           if (r && r.available && r.dataUrl && /^data:image\//i.test(r.dataUrl)) {
             this._coverUrl = r.dataUrl;
             if (img) {
@@ -8704,6 +8706,15 @@
             this._extractCoverColors(r.dataUrl);
           } else {
             this._coverUrl = null;
+            // 这首读不到封面：可能是刚跳过不存在的文件、foobar 还没切到新曲目，稍后对同一首再读一次（每首只重试一次）
+            if (this._coverRetryKey !== this._curArtKey) {
+              this._coverRetryKey = this._curArtKey;
+              setTimeout(() => {
+                if (_myCov !== this._coverReqId || this._coverUrl) return;
+                try { delete this._artCurCache['front']; delete this._artCurCache['disc']; } catch (e2) {}
+                this.refreshCover().then(() => this.refreshCl1Disc()).catch(function() {});
+              }, 800);
+            }
             if (this._coverAccentHue !== null) {
               this._coverAccentHue = null;
               this._applyAccent();
@@ -8996,38 +9007,64 @@
           if (loaded) bg.dataset.cover = url;
         }
         if (bg.dataset.cover === url) {
-          // 背景图交叉淡入：把旧图复制成一层“幽灵”盖在上面，慢慢淡出，露出下面已换成新图的背景
+          // 背景图交叉淡入：旧图复制成一层“幽灵”垫在下面，从当前透明度淡出到 0；新图在上面从 0 淡入到目标透明度。
+          // 这样开始时是 100% 旧图、结束时是 100% 新图（之前是旧图盖在已换好的新图上，起点约 50/50）
+          var _xf = null;
           if (_prevCover && _prevCover !== url && bg.classList.contains('show') && bg.style.backgroundImage) {
             try {
               var _ms = this._colorFadeMs();
               var _gh = bg.cloneNode(false);
               _gh.removeAttribute('id'); _gh.className = '';
-              _gh.style.opacity = getComputedStyle(bg).opacity;
+              var _op0 = getComputedStyle(bg).opacity;
+              _gh.style.opacity = _op0;
               _gh.style.transition = 'opacity ' + _ms + 'ms ease';
               _gh.style.pointerEvents = 'none';
               _gh.style.position = 'absolute'; _gh.style.left = '0'; _gh.style.top = '0'; _gh.style.width = '100%'; _gh.style.height = '100%';
               _gh.style.backgroundRepeat = 'no-repeat'; _gh.style.transform = 'translateZ(0)';
-              bg.parentNode.insertBefore(_gh, bg.nextSibling);
-              void _gh.offsetWidth;
-              _gh.style.opacity = '0';
-              setTimeout(function() { if (_gh.parentNode) _gh.parentNode.removeChild(_gh); }, _ms + 150);
-            } catch (eGh) {}
+              bg.parentNode.insertBefore(_gh, bg);
+              bg.style.transition = 'none';
+              bg.style.opacity = '0';
+              void bg.offsetWidth;
+              _xf = { gh: _gh, ms: _ms };
+            } catch (eGh) { _xf = null; }
           }
           bg.style.backgroundImage = 'url("' + url + '")';
           bg.style.backgroundSize = bgSize;
           var focusPos = '50% 50%';
           if (bgSize === 'cover' && bgFocusPath) {
             var focus = await this._computeBgFocus(url, bgFocusPath);
-            if (this._bgReqId !== myId) return;
+            if (this._bgReqId !== myId) {
+              // 被更新的请求取代：撤掉这次垫的旧图层，还原透明度，由新请求接手
+              if (_xf) { try { if (_xf.gh.parentNode) _xf.gh.parentNode.removeChild(_xf.gh); bg.style.removeProperty('transition'); bg.style.removeProperty('opacity'); } catch (eC) {} }
+              return;
+            }
             if (focus) focusPos = (focus.x * 100).toFixed(1) + '% ' + (focus.y * 100).toFixed(1) + '%';
           }
           bg.style.backgroundPosition = focusPos;
           var blurPx = ((this.blurBgAmount != null ? this.blurBgAmount : 100) / 100) * 60;
           bg.style.filter = 'blur(' + blurPx + 'px) saturate(1.3)';
           bg.classList.add('show');
+          var _tgtOp = null;
           if (this.bgSource === 'artist') {
             var bgOp = (this.bgOpacity != null ? this.bgOpacity : 20) / 100;
-            bg.style.opacity = String(Math.max(0, Math.min(1, bgOp)));
+            _tgtOp = String(Math.max(0, Math.min(1, bgOp)));
+          }
+          if (_xf) {
+            // 新图淡入、幽灵淡出同时开始
+            try {
+              if (_tgtOp == null) { bg.style.removeProperty('opacity'); _tgtOp = getComputedStyle(bg).opacity; bg.style.opacity = '0'; void bg.offsetWidth; }
+              bg.style.transition = 'opacity ' + _xf.ms + 'ms ease';
+              bg.style.opacity = _tgtOp;
+              _xf.gh.style.opacity = '0';
+              var _gh2 = _xf.gh, _msx = _xf.ms, _bgRef = bg, _keep = (this.bgSource === 'artist');
+              setTimeout(function() {
+                if (_gh2.parentNode) _gh2.parentNode.removeChild(_gh2);
+                _bgRef.style.removeProperty('transition');
+                if (!_keep) _bgRef.style.removeProperty('opacity');
+              }, _msx + 150);
+            } catch (eXf) { bg.style.removeProperty('transition'); if (_tgtOp != null) bg.style.opacity = _tgtOp; else bg.style.removeProperty('opacity'); }
+          } else if (_tgtOp != null) {
+            bg.style.opacity = _tgtOp;
           } else {
             bg.style.removeProperty('opacity');
           }

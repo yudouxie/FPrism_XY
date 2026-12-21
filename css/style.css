@@ -4618,3 +4618,6 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .tb-pin svg.svg-icon,
 #tb-win-controls .tb-pin svg.svg-icon,
 #tb-win-controls-cb .tb-pin svg.svg-icon { transform: rotate(45deg) !important; opacity: 1; }
+
+/* 换主题时整个界面的交叉淡入（时长由 setTheme 写入 --vt-ms） */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--vt-ms, 1000ms); animation-timing-function: ease; }

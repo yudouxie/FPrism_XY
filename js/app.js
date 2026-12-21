@@ -1433,9 +1433,8 @@
           this._plPtrX = e.clientX;
           this._plPtrY = e.clientY;
           if (isDbl) {
-            this._plSelected = {};
-            this._plSelected[idx] = true;
-            this._plLastIdx = idx;
+            this._plSelected = {};          // 双击播放：不把这首留在选中状态，否则播到下一首后它还显示为选中
+            this._plLastIdx = idx;          // 仅保留为 Shift 连选的起点
             this._syncPlSelectionClasses();
             this._playLocalTrack(this._localPl(), idx);
             return;
@@ -2753,6 +2752,16 @@
         e.preventDefault();
         e.stopPropagation();
       });
+      // 右击标题栏的软件图标：在“当前主题”和“上一个主题”之间来回切换
+      $('#tb-menu-icon')?.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        var back = null;
+        try { back = localStorage.getItem('fb2k_theme_prev'); } catch (e2) {}
+        var sel = $('#selTheme');
+        if (!back || back === this.theme || !sel || !Array.prototype.some.call(sel.options, function(o) { return o.value === back; })) return;
+        this.setTheme(back);
+      });
       $('#tb-menu-icon')?.addEventListener('click', async e => {
         try {
           var { menuItems, cmdIdx } = await buildMainMenu();
@@ -3203,8 +3212,20 @@
     },
     setTheme(name) {
       var prev = this.theme;
+      // 换主题时整个界面做交叉淡入：起点 100% 旧界面，终点 100% 新界面（浏览器的“视图过渡”：先截一张旧界面的图，换完再叠淡出）
+      if (prev && prev !== name && !this._themeVT && !this._themeVTApply && typeof document.startViewTransition === 'function') {
+        try {
+          this._themeVT = true;
+          document.documentElement.style.setProperty('--vt-ms', '1000ms');
+          var _vt = document.startViewTransition(() => { this._themeVTApply = true; try { this.setTheme(name); } finally { this._themeVTApply = false; } });
+          var _vtDone = () => { this._themeVT = false; document.documentElement.style.removeProperty('--vt-ms'); };
+          _vt.finished.then(_vtDone, _vtDone);
+          return;
+        } catch (eVt) { this._themeVT = false; }
+      }
       // 离开旧主题前，把它当前这套设置存起来；进入新主题时读它自己那套（没存过就用出厂值）
       if (prev && prev !== name) { try { this._saveThemeProfile(prev); } catch (e) {} }
+      if (prev && prev !== name) { try { localStorage.setItem('fb2k_theme_prev', prev); } catch (e) {} }   // 记下上一个主题，供右击标题栏图标来回切换
       this.theme = name;
       localStorage.setItem('fb2k_theme', name);
       document.documentElement.setAttribute('data-theme', name);

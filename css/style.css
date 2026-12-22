@@ -1027,26 +1027,6 @@ body[data-sidebar-mode="icons"] .nav-item .label { display: none; }
 
 .nav-item .label { display: inline-flex; align-items: center; }
 
-.nav-src-dot {
-  width: 7px;
-  height: 7px;
-  margin-left: 7px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  box-shadow: 0 0 6px var(--accent-primary);
-  display: none;
-  
-  transform: translateY(1px);
-  animation: navSrcPulse 1.6s ease-in-out infinite;
-}
-.nav-src-dot.show { display: inline-block; }
-@keyframes navSrcPulse {
-  0%, 100% { transform: translateY(1px) scale(1); opacity: 1; }
-  50% { transform: translateY(1px) scale(1.35); opacity: 0.3; }
-}
-
-
-
 #sidebar-trigger { display: none; }
 .sidebar-auto-hide {
   position: relative;

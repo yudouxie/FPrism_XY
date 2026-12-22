@@ -49,6 +49,22 @@
     return s || 'lyrics';
   }
 
+  // 配置文件夹（lyrics）里集中存放下载歌词的文件名：专辑 - 艺术家 - 轨号 - 标题（不含扩展名）。
+  // 读（这里）和写（auto-lyrics.js）都用这一个函数，规则只此一处：字段缺失用固定占位字，每个字段截到固定长度
+  function centralLyricName(t) {
+    t = t || {};
+    var cut = function(v, n) { v = String(v == null ? '' : v).trim(); return v.length > n ? v.slice(0, n).trim() : v; };
+    var n = parseInt(t.trackNumber, 10);
+    if (isNaN(n) || n <= 0) n = parseInt(t.subsong, 10);
+    if (isNaN(n) || n < 0) n = 0;
+    return _safeLrcName([
+      cut(t.album, 40) || '未知专辑',
+      cut(t.artist, 40) || '未知艺术家',
+      String(n).padStart(2, '0'),
+      cut(t.title, 60) || '未知标题'
+    ].join(' - '));
+  }
+
   function unwrapTrack(r) {
     if (!r) return null;
     if (r.track !== undefined) return r.track || null;
@@ -99,10 +115,8 @@
   async function getViaLyricsApi(invoke) {
     var attempts = [
       { format: 'lrc', source: 'embedded', type: 'synced', label: '内嵌标签(同步)' },
-      { format: 'lrc', source: 'embedded', label: '内嵌标签' },
-      { format: 'lrc', source: 'file', label: '外置文件' },
-      { format: 'any', source: 'any', label: '任意来源' }
-    ];
+      { format: 'lrc', source: 'embedded', label: '内嵌标签' }
+    ];   // 外置文件由 getSidecarLrc / getCueSidecarLrc 自己找（扩展名更全、认 CUE 单轨），这里只取宿主才读得到的内嵌歌词
     for (var i = 0; i < attempts.length; i++) {
       var a = attempts[i];
       try {
@@ -255,18 +269,6 @@
     }).catch(function () { _profileLyricsDir = ''; return ''; });
   }
 
-  async function resolveFallbackLrc(invoke, primaryPath) {
-    try {
-      var pDir = await getProfileLyricsDir(invoke);
-      if (!pDir) return null;
-      var name = String(primaryPath).split(/[\\/]/).pop();
-      if (!name) return null;
-      var fbPath = pDir + '\\' + name;
-      var ex = await invoke('file.exists', { path: fbPath }).catch(function () { return null; });
-      return (ex && ex.exists) ? fbPath : null;
-    } catch (e) { return null; }
-  }
-
   async function readLrcFile(invoke, lrcPath) {
     try {
       var res = await invoke('file.read', { path: lrcPath, encoding: 'binary' }).catch(function () { return null; });
@@ -291,9 +293,18 @@
       var text = await readLrcFile(invoke, primaryPath);
       if (text && text.trim()) return text;
     }
-    var fb = await resolveFallbackLrc(invoke, primaryPath);
-    if (fb) return await readLrcFile(invoke, fb);
     return null;
+  }
+
+  // 配置文件夹里按“专辑 - 艺术家 - 轨号 - 标题”找下载来的歌词
+  async function readCentralLrc(invoke, trackInfo) {
+    try {
+      var pDir = await getProfileLyricsDir(invoke);
+      if (!pDir || !trackInfo) return null;
+      var p = pDir + '\\' + centralLyricName(trackInfo) + '.lrc';
+      var t = await readSidecarText(invoke, p);
+      return (t && t.trim() && !isCreditOnlyLyric(t)) ? makeResult(t, '外置文件', 0) : null;
+    } catch (e) { return null; }
   }
 
   var SIDECAR_EXTS = ['.lrc', '.yrc', '.qrc', '.krc', '.txt'];
@@ -324,8 +335,8 @@
 
       var base = absPath.replace(/\.[^.\\/]+$/, '');
       var found = await readSidecarAnyExt(invoke, base);
-      if (!found || isCreditOnlyLyric(found.text)) return null;
-      return makeResult(found.text, '外置文件', 0);
+      if (found && !isCreditOnlyLyric(found.text)) return makeResult(found.text, '外置文件', 0);
+      return await readCentralLrc(invoke, cur);       // 音轨目录里没有，再找配置文件夹里下载来的
     } catch (e) {
       return null;
     }
@@ -349,31 +360,18 @@
       var sharedBase = absBase.replace(/\.[^.]+$/, '');
 
       var cueBases = [];
+      // 整轨 + CUE：每个音轨取标题当歌词文件名（标题.lrc）；旧的“轨号. 标题.lrc”仍作为备选
+      if (title) cueBases.push(dir + '\\' + _safeLrcName(title));
       if (tn && title) cueBases.push(dir + '\\' + _safeLrcName(tn.padStart(2, '0') + '. ' + title));
       else if (sharedBase) cueBases.push(sharedBase);
-      var subsongNum = parseInt(tn, 10);
-      if (!isNaN(subsongNum) && subsongNum >= 1 && sharedBase) {
-        cueBases.push(sharedBase + '.' + String(subsongNum + 1).padStart(2, '0'));
-      }
 
       for (var bi = 0; bi < cueBases.length; bi++) {
         if (!cueBases[bi]) continue;
         var found = await readSidecarAnyExt(invoke, cueBases[bi]);
         if (found && !isCreditOnlyLyric(found.text)) return makeResult(found.text, '外置文件', 0);
       }
-      return null;
+      return await readCentralLrc(invoke, trackInfo);   // 音轨目录里没有，再找配置文件夹里下载来的
     } catch (e) { return null; }
-  }
-
-  function getNcmLyrics() {
-    try {
-      var ncmNow = window.ncmNowPlaying;
-      var ncmL = window.ncmLyrics;
-      if (ncmNow && ncmNow.active && ncmL && typeof ncmL.lrc === 'string' && ncmL.lrc.trim()) {
-        return makeResult(ncmL.lrc, 'FooBar 云库', 0);
-      }
-    } catch (e) { }
-    return null;
   }
 
   function buildTrackKey(trackInfo) {
@@ -461,6 +459,8 @@
         subsong: track.subsong,
         title: track.title || '',
         artist: track.artist || '',
+        album: track.album || '',
+        trackNumber: track.trackNumber,
         duration: (typeof track.length === 'number' && track.length > 0) ? track.length
           : (typeof track.duration === 'number' ? track.duration : 0)
       };
@@ -484,17 +484,21 @@
     _failCache.clear();
   }
 
+  // 本地文件与内嵌/宿主歌词的取舍：有时间轴（同步）的歌词优先；同样是同步或同样不是同步时，音轨所在目录里的同名歌词文件优先
+  // （分轨 CUE 的每个音轨本身就是单独的文件，同名即分轨文件名）
+  async function getLocalOrEmbedded(invoke) {
+    var local = await getSidecarLrc(invoke);
+    if (local && local.synced) return local;
+    var api = await getViaLyricsApi(invoke);
+    if (api && api.synced) return api;
+    return local || api || null;
+  }
+
   async function loadFull(invoke) {
-    var r = await getViaLyricsApi(invoke);
+    var r = await getLocalOrEmbedded(invoke);
     if (r) return r;
 
     r = await getSacdXml(invoke);
-    if (r) return r;
-
-    r = await getSidecarLrc(invoke);
-    if (r) return r;
-
-    r = getNcmLyrics();
     if (r) return r;
 
     r = await tryAutoFetch(invoke);
@@ -527,14 +531,6 @@
     var r = await getCueSidecarLrc(invoke, trackInfo);
     if (r) return r;
 
-    try {
-      var hr = await invoke('lyrics.get', { format: 'lrc', source: 'file' });
-      if (hr && hr.available && hr.lyrics && typeof hr.lyrics === 'string' && hr.lyrics.trim()
-          && !isCreditOnlyLyric(hr.lyrics)) {
-        return makeResult(hr.lyrics, T('宿主外置歌词'), 0);
-      }
-    } catch (e) {  }
-
     r = await tryAutoFetch(invoke);
     if (r) return r;
 
@@ -553,11 +549,20 @@
       }
     } catch (e) {  }
 
-    var r = await getViaLyricsApi(invoke);
+    var r = null, isCueNow = false;
+    try {
+      var curC = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      if (curC && isCueTrack(curC)) { isCueNow = true; r = await getCueSidecarLrc(invoke, curC); }   // 整轨 CUE：按标题找
+    } catch (e) {  }
     if (r) return r;
 
-    r = await getSidecarLrc(invoke);
-    if (r) return r;
+    if (!isCueNow) {      // 整轨 CUE 不能拿整张专辑镜像的同名 lrc 去充数
+      r = await getLocalOrEmbedded(invoke);
+      if (r) return r;
+    } else {
+      r = await getViaLyricsApi(invoke);
+      if (r) return r;
+    }
 
     return null;
   }
@@ -602,7 +607,7 @@
     getSacdXml: getSacdXml,
     getSidecarLrc: getSidecarLrc,
     getCueSidecarLrc: getCueSidecarLrc,
-    getNcmLyrics: getNcmLyrics,
+    centralLyricName: centralLyricName,
     tryAutoFetch: tryAutoFetch,
     clearAutoFetchCache: clearAutoFetchCache,
     buildTrackKey: buildTrackKey,

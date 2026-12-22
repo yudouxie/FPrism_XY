@@ -6,12 +6,18 @@ FPrism_XY v1.82 (2026-12-21)
 修复播放到不存在的文件、跳到下一首后，有封面的专辑偶尔读不到封面的问题：连续换歌时只采用最新一次的读取结果，读不到时对同一首再读一次；
 修复双击播放列表曲目的选中状态：双击播放后不再把这首置为选中状态，播到下一首后原曲不会显示为选中；
 修复正在播放的行里码率、格式列因加粗而与其它行错位的问题：这两列在正在播放的行里保持常规字重；
+修复点击轨号列排序时没有按“碟号 - 轨号”排序的问题：现在先按碟号、再按轨号排序（没有碟号的按 0 处理）；
+修复酷狗歌词一直取不到的问题：酷狗返回的是加密格式，原来没法解析，现改为取明文格式；
 增加按 Esc 清除播放列表中曲目的选中状态（有弹窗、菜单或下拉面板打开时不起作用），并在关于页的快捷键说明里加入此项；
 增加未上锁的图标，与上锁图标切换，用于播放列表保护状态的显示；
 增加右击标题栏的软件图标，在当前主题与上一个主题之间来回切换（关于页的快捷键说明里加入此项）。
 优化切歌时背景封面的淡入淡出：起点为 100% 旧封面，终点为 100% 新封面（之前起点约为 60/40）；
 优化切换主题的过渡：整个界面做交叉淡入淡出（1 秒，起点为 100% 旧界面，终点为 100% 新界面）；
-优化切换主题时山脉视图的表现：旧、新曲线不再叠成重影，换色也不再慢半拍（最多慢 0.5 秒）。
+优化切换主题时山脉视图的表现：旧、新曲线不再叠成重影，换色也不再慢半拍（最多慢 0.5 秒）；
+优化歌词的读取顺序：音轨所在目录里的同名歌词优先；有时间轴的歌词优先于没有时间轴的，同样情况下本地文件优先于内嵌歌词；CUE 分轨按分轨文件名查找，CUE 整轨按“标题.lrc”或“轨号. 标题.lrc”查找；联网搜索放在最后，并精简了重复的查找步骤；
+优化联网下载的歌词的保存与读取：统一保存在配置文件夹的 lyrics 文件夹里，文件名改为“专辑 - 艺术家 - 轨号 - 标题.lrc”以减少重名，读取时按同样的名称匹配（旧命名的文件不再被读取，需要重新下载）；
+优化联网搜索歌词的顺序（中文歌）：酷狗 → 网易云 → QQ 音乐 → LRCLIB；
+优化：删除云库模块及相关代码（含歌词里的“云库”一步，以及歌手简介、歌手图片里借用云库本地服务的来源），“云库缓冲”列表的提示改称“流媒体缓冲”。
 
 FPrism_XY v1.81 (2026-12-20)
 修复媒体库里右键“添加到当前播放列表”可以写进被锁定列表的问题（单曲、文件夹、专辑等都已拦截；菜单临时列表曾导致保护检查认错了列表）；
@@ -201,12 +207,18 @@ Fixed the library view not refreshing automatically after files were deleted fro
 Fixed the cover occasionally not loading for an album track right after skipping a missing file: when tracks change in quick succession only the latest result is used, and a failed read is retried once for the same track.
 Fixed the selection state after double-clicking a playlist track to play it: the track is no longer set as selected, so it does not show as selected after playback moves on.
 Fixed the bitrate and format columns misaligning with other rows in the playing row because of bold text: these two columns now keep the regular weight in the playing row.
+Fixed sorting by the track-number column not using disc number then track number: it now sorts by disc first and then by track (a missing disc counts as 0).
+Fixed Kugou lyrics never being retrieved: Kugou returns an encrypted format that could not be parsed, so the plain-text format is requested instead.
 Added Esc to clear the track selection in the playlist (ignored while a dialog, menu or dropdown is open), and listed it in the About page shortcuts.
 Added an unlocked icon that alternates with the locked icon to show the playlist protection state.
 Added right-clicking the app icon in the title bar to switch back and forth between the current and the previous theme (listed in the About page shortcuts).
 Optimised the background cover crossfade on track change: it now runs from 100% old cover to 100% new cover (it used to start at roughly 60/40).
 Optimised the theme switch transition: the whole interface now crossfades (1 second, from 100% old interface to 100% new interface).
 Optimised the mountain view during theme switches: old and new curves no longer overlap as a ghost image, and its colours now change immediately instead of lagging by up to half a second.
+Optimised the lyric lookup order: a same-name lyric file in the track's own folder comes first; lyrics with timestamps beat lyrics without, and on a tie the local file beats embedded lyrics; CUE split tracks look up the split file name, CUE whole-image tracks look up "title.lrc" or "track. title.lrc"; the online search comes last, and duplicate lookup steps were removed.
+Optimised how downloaded lyrics are saved and read: they are all saved in the lyrics folder of the configuration folder, named "album - artist - track - title.lrc" to avoid name clashes, and read back by the same name (files with the old naming are no longer read and need to be downloaded again).
+Optimised the order of the online lyric search for Chinese songs: Kugou, NetEase, QQ Music, then LRCLIB.
+Optimised: removed the cloud library module and its related code (including the "cloud library" lyric step and the cloud-service sources for artist bios and artist images); the buffer playlist messages are now called "streaming buffer".
 
 FPrism_XY v1.81 (2026-12-20)
 

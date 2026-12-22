@@ -220,8 +220,7 @@
               String(key).indexOf('fb2k_') === 0 ||
               String(key).indexOf('cd-') === 0 ||
               String(key).indexOf('lyrics-') === 0 ||
-              String(key).indexOf('bio_') === 0 ||
-              key === 'ncm_cookie'
+              String(key).indexOf('bio_') === 0
             ) &&
             !Object.prototype.hasOwnProperty.call(this._data, key)) {
           this._data[key] = native.getItem(key);
@@ -1310,17 +1309,14 @@
       // 需要旧行为时在设置里把 fb2k_proxy_warmup 设为 true
       if (localStorage.getItem('fb2k_proxy_warmup') === 'true') this._getProxyBase().catch(function() {});
       setInterval(function() {
-        fetch('http://127.0.0.1:3000/ping').catch(function() {});
         fetch('http://127.0.0.1:3001/ping').catch(function() {});
       }, 30000);
       window.addEventListener('pagehide', function() {
-        navigator.sendBeacon('http://127.0.0.1:3000/shutdown');
         navigator.sendBeacon('http://127.0.0.1:3001/shutdown');
       });
       var self2 = this;
       document.addEventListener('visibilitychange', function() {
         if (document.visibilityState !== 'visible') return;
-        fetch('http://127.0.0.1:3000/ping').catch(function() {});
         fetch('http://127.0.0.1:3001/ping').catch(function() {});
         var _proxyWasUsed = !!self2._cachedProxyBase;
         self2._cachedProxyBase = null;
@@ -1685,7 +1681,7 @@
           const curPl = list.find(p => p.index === this.curPl);
           const curName = curPl?.name || '';
           if (this._isBufferPlName(curName)) {
-            toast('云库缓冲列表不可删除', 'error');
+            toast('流媒体缓冲列表不可删除', 'error');
             return;
           }
           if (curName === '默认列表') {
@@ -1732,7 +1728,7 @@
       $('#btnRenamePlaylist')?.addEventListener('click', async () => {
         const sel = $('#playlistSelect');
         const opt = sel?.selectedOptions?.[0];
-        if (!opt || opt.getAttribute('data-buffer') === '1') { toast('云库缓冲列表不可重命名', 'error'); return; }
+        if (!opt || opt.getAttribute('data-buffer') === '1') { toast('流媒体缓冲列表不可重命名', 'error'); return; }
         const curName = String(opt.getAttribute('data-raw-name') || opt.textContent || '')
           .replace(/[⚡🔒\s\uFFFD]+$/g, '')
           .trim();
@@ -1936,7 +1932,6 @@
         this.codecIcon = e.target.checked;
         localStorage.setItem('fb2k_codec_icon', this.codecIcon);
         this._refreshCodecBadges();
-        this._broadcastNcmLevel(undefined, undefined, undefined, true);
       });
       $('#chkIsoGenXml')?.addEventListener('change', e => {
         this.isoGenXml = e.target.checked;
@@ -4860,21 +4855,10 @@
       if (self._cachedProxyBase && (Date.now() - self._cachedProxyBase.t) < 30000) {
         return Promise.resolve(self._cachedProxyBase);
       }
-      var hasCloud = !!(window.ServiceManager && window.ServiceManager.ensureStarted);
-      var ensureCloud = hasCloud
-        ? window.ServiceManager.ensureStarted().catch(function() { return false; }).then(function() { return self._probeHttp(3000); })
-        : self._probeHttp(3000);
-      return ensureCloud.then(function(cloudOk) {
-        if (cloudOk) {
-          self._cachedProxyBase = { base: 'http://127.0.0.1:3000', kind: 'cloud', t: Date.now() };
-          try { localStorage.setItem('fb2k_bio_proxy', 'cloud'); } catch (e) {}
-          return self._cachedProxyBase;
-        }
-        return self._ensureDownloadProxy().then(function(ok) {
-          self._cachedProxyBase = { base: 'http://127.0.0.1:3001', kind: 'standalone', t: Date.now() };
-          try { localStorage.setItem('fb2k_bio_proxy', 'standalone'); } catch (e) {}
-          return self._cachedProxyBase;
-        });
+      return self._ensureDownloadProxy().then(function() {
+        self._cachedProxyBase = { base: 'http://127.0.0.1:3001', kind: 'standalone', t: Date.now() };
+        try { localStorage.setItem('fb2k_bio_proxy', 'standalone'); } catch (e) {}
+        return self._cachedProxyBase;
       });
     },
     _bioProxyRequest(url, opts) {
@@ -4916,44 +4900,6 @@
         }).catch(function(e) {
           return false;
         });
-      });
-    },
-    _downloadNcmArtistImage(artistName, dir) {
-      var self = this;
-      if (!window.ServiceManager) return Promise.resolve(false);
-      return window.ServiceManager.ensureStarted().catch(function() {}).then(function() {
-        return self._downloadNcmArtistImageInner(artistName, dir);
-      });
-    },
-    _downloadNcmArtistImageInner(artistName, dir) {
-      var self = this;
-      var a = self._cleanArtist(artistName);
-      var base = 'http://127.0.0.1:3000';
-      var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-      var searchUrl = base + '/search?keywords=' + encodeURIComponent(artistName) + '&type=100&limit=10';
-      return fb.http.request(searchUrl, { responseType: 'text' }).then(function(resp) {
-        if (!resp || !resp.body) return false;
-        var data;
-        try { data = JSON.parse(resp.body); } catch (e) { return false; }
-        var artists = data && data.result && data.result.artists;
-        if (!artists || !artists.length) return false;
-        var hit = null;
-        for (var i = 0; i < artists.length; i++) {
-          if (artists[i].name === artistName) { hit = artists[i]; break; }
-        }
-        if (!hit || !hit.id) return false;
-        var cover = hit.picUrl || hit.img1v1Url || hit.img1v1;
-        if (!cover) return false;
-        var name = cover.substring(cover.lastIndexOf('/') + 1).replace(/\.(jpg|jpeg|png|webp|gif)$/i, '') || ('ncm' + hit.id);
-        var saveTo = dir + a + '_' + name + '.jpg';
-        return fb.file.exists(saveTo).then(function(ex) {
-          if (ex && ex.exists) { return true; }
-          return self._downloadImageFile(cover, saveTo, UA).then(function(ok) {
-            return !!ok;
-          });
-        });
-      }).catch(function(e) {
-        return false;
       });
     },
     _b64ToBytes(b64) {
@@ -5321,15 +5267,7 @@
               self._showBioUI(norm, kText);
               return;
             }
-
-            return self._fetchNcmBio(norm).then(function(ncmText) {
-              if (ncmText) {
-                self._writeBioFile(norm, ncmText);
-                self._showBioUI(norm, ncmText);
-              } else {
-                self._showBioImageOnly(norm);
-              }
-            });
+            self._showBioImageOnly(norm);
           });
         }).catch(function(err) {
           self._showBioImageOnly(norm);
@@ -5384,34 +5322,6 @@
         var msg = (e && e.message) || String(e);
         if (/Invalid URL/i.test(msg)) return fetchEn();
 
-        return null;
-      });
-    },
-    _fetchNcmBio(artist) {
-      var self = this;
-      if (!window.ServiceManager) return Promise.resolve(null);
-      var base = 'http://127.0.0.1:3000';
-      var searchUrl = base + '/search?keywords=' + encodeURIComponent(artist) + '&type=100&limit=5';
-      return fb.http.request(searchUrl, { responseType: 'text' }).then(function(resp) {
-        if (!resp || !resp.body) return null;
-        var data;
-        try { data = JSON.parse(resp.body); } catch (e) { return null; }
-        var artists = data && data.result && data.result.artists;
-        if (!artists || !artists.length) return null;
-        var hit = null;
-        for (var i = 0; i < artists.length; i++) {
-          if (artists[i].name === artist) { hit = artists[i]; break; }
-        }
-        if (!hit || !hit.id) return null;
-        return fb.http.request(base + '/artist/desc?id=' + hit.id, { responseType: 'text' }).then(function(resp2) {
-          if (!resp2 || !resp2.body) return null;
-          var d;
-          try { d = JSON.parse(resp2.body); } catch (e) { return null; }
-          var brief = d && d.data && d.data.briefDesc;
-          if (!brief || !brief.trim()) return null;
-          return brief.trim();
-        });
-      }).catch(function(e) {
         return null;
       });
     },
@@ -5539,7 +5449,6 @@
       var a = self._cleanArtist(artistName);
       var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
       var platforms = [
-        { source: 'wy' },
         { source: 'kg' },
         { source: 'kw' },
         { source: 'tx' },
@@ -5547,11 +5456,8 @@
       ];
       return self._getProxyBase().then(function(pb) {
         var base = pb.base;
-        var artistPath = (pb.kind === 'cloud') ? '/platform/artistImage' : '/artistImage';
+        var artistPath = '/artistImage';
         return Promise.all(platforms.map(function(pf) {
-        if (pf.source === 'wy') {
-          return self._downloadNcmArtistImage(artistName, dir);
-        }
         if (pf.source === 'kg') {
           return self._downloadKugouImage(artistName, dir);
         }
@@ -6139,7 +6045,6 @@
           if ((localStorage.getItem('fb2k_start_view') || 'nowplaying') === 'last') window.localStorage.setItem('fp_start_eff', id);
         } catch (e) {}
       }
-      this._refreshOrderDisabled();
       $$('.nav-item').forEach(n => n.classList.remove('active'));
       const navItem = $(`.nav-item[data-view="${id}"]`);
       if (navItem) navItem.classList.add('active');
@@ -6176,9 +6081,6 @@
         var pending = this._pendingBioArtist;
         this._pendingBioArtist = null;
         this.loadBio(pending);
-      }
-      if (id === 'ncm' && typeof window.initNcm === 'function') {
-        window.initNcm();
       }
       if (id === 'video') {
         fb.invoke('playback.pause').catch(function(){});
@@ -7198,13 +7100,6 @@
       }
       var minBtn = $('#minimalBtnPlay');
       if (minBtn) minBtn.innerHTML = icon(svgName);
-      this._updateSourceDot();
-    },
-    _updateSourceDot() {
-      var ncmDot = document.querySelector('.nav-item[data-view="ncm"] .nav-src-dot');
-      var isCloud = !!(window.ncmNowPlaying && window.ncmNowPlaying.active);
-      var playing = !!this.playing;
-      if (ncmDot) ncmDot.classList.toggle('show', playing && isCloud);
     },
     _saveLocalOrder() {
       try { localStorage.setItem('fb2k_order_local', String(this.order)); } catch (e) {}
@@ -7231,31 +7126,6 @@
       } else {
         fb.invoke('window.exitFullscreen').catch(function(){});
       }
-    },
-    _deleteCloudCoverFile() {
-      try {
-        fb.http.request('http://localhost:3000/coverDelete', { responseType: 'text', timeout: 5000 })
-          .then(function() {})
-          .catch(function() {});
-      } catch (e) {}
-    },
-    _loadRemoteCoverDataUrl(url) {
-      if (!url) return Promise.resolve(null);
-      try {
-        return fb.http.request(url, { responseType: 'base64', timeout: 8000 }).then(function(resp) {
-          if (!resp || resp.status >= 400) return null;
-          var b64 = String(resp.body || '');
-          b64 = b64.split(',')[1] || b64;
-          b64 = b64.replace(/\s+/g, '');
-          if (!b64 || b64.length < 32) return null;
-          return 'data:image/jpeg;base64,' + b64;
-        }).catch(function() { return null; });
-      } catch (e) {
-        return Promise.resolve(null);
-      }
-    },
-    _orderDisabled() {
-      return this._currentView === 'ncm';
     },
     _localPl() {
       return (this._userPl !== undefined && this._userPl >= 0) ? this._userPl : this.curPl;
@@ -7296,7 +7166,6 @@
         .catch(function() { return false; });
     },
     async cycleOrder() {
-      if (this._orderDisabled()) return;
       try {
         const o = await invoke('playback.getPlaybackOrder');
         const orders = [0, 1, 2, 4];
@@ -7311,14 +7180,12 @@
       } catch (e) {}
     },
     _stopPlayback() {
-      try { if (window.stopNcmPlayback) window.stopNcmPlayback(); } catch (e) {}
       invoke('playback.stop').catch(() => {});
       if (this._userPl !== undefined && this._userPl >= 0) {
         invoke('playlist.setActive', { playlist: this._userPl }).catch(() => {});
       }
     },
     _playLocalTrack(pl, idx) {
-      try { if (window.stopNcmPlayback) window.stopNcmPlayback(); } catch (e) {}
       invoke('playlist.playTrack', { playlist: pl, index: idx }).catch(function() {});
     },
     _plFirstVisibleIndex() {
@@ -7330,7 +7197,6 @@
       return 0;
     },
     _nextTrack() {
-      try { if (window.ncmNext && window.ncmNext()) return; } catch (e) {}
       invoke('playback.next').catch(() => {});
     },
     // 下一组 / 上一组：按播放列表页当前的“分组方式”（专辑 / 艺术家 / 专辑艺术家 / 文件夹）和显示顺序，
@@ -7340,7 +7206,6 @@
     _nextGroup() { return this._jumpGroup(1); },
     _prevGroup() { return this._jumpGroup(-1); },
     async _jumpGroup(dir) {
-      if (this._currentView === 'ncm') return;
       var edge = dir > 0 ? '已是最后一组' : '已是第一组';
       try {
         var r = await invoke('playback.getCurrentTrackIndex');
@@ -7402,18 +7267,7 @@
       } catch (e) {}
     },
     _prevTrack() {
-      try { if (window.ncmPrev && window.ncmPrev()) return; } catch (e) {}
       invoke('playback.previous').catch(() => {});
-    },
-    _refreshOrderDisabled() {
-      var disabled = this._orderDisabled();
-      ['btnOrder', 'cb-btn-order', 'cd-btn-loop'].forEach(function(id) {
-        var b = document.getElementById(id);
-        if (!b) return;
-        b.classList.toggle('is-disabled', disabled);
-        b.style.pointerEvents = disabled ? 'none' : '';
-        b.style.opacity = disabled ? '0.4' : '';
-      });
     },
     updateOrderBtn(order) {
       var n = order != null ? order : this.order;
@@ -7756,7 +7610,6 @@
           if ($('#cd-codec-badge')) { $('#cd-codec-badge').className = ''; $('#cd-codec-badge').innerHTML = ''; }
           if ($('#track-codec-badge')) { $('#track-codec-badge').className = ''; $('#track-codec-badge').innerHTML = ''; } if ($('#lyr-codec-badge')) { $('#lyr-codec-badge').className = ''; $('#lyr-codec-badge').innerHTML = ''; } if ($('#joy-codec-badge')) { $('#joy-codec-badge').className = ''; $('#joy-codec-badge').innerHTML = ''; }
           this._lastLevelInfo = { level: '', label: '', codec: '' };
-          this._broadcastNcmLevel('', '', '', false);
           if ($('#albumCover')) { $('#albumCover').classList.remove('show'); $('#albumCover').src = ''; $('#albumCover').onerror = null; }
           if ($('#cb-cover-img')) { $('#cb-cover-img').classList.remove('show'); $('#cb-cover-img').src = ''; $('#cb-cover-img').onerror = null; }
           this._coverUrl = null;
@@ -8329,22 +8182,6 @@
       if (!_lcb) { var _cv = $('#cover-art'); if (_cv && _cv.parentNode) { _lcb = document.createElement('span'); _lcb.id = 'lyr-codec-badge'; _cv.parentNode.insertBefore(_lcb, _cv); } }
       this._renderCodecBadge(_lcb, info.level, info.label, info.codec, '');
     },
-    _broadcastNcmLevel(level, label, codec, force) {
-      try {
-        var info = this._lastLevelInfo || {};
-        var lv = level === undefined ? (info.level || '') : (level || '');
-        var lb = label === undefined ? (info.label || '') : (label || '');
-        var cd = codec === undefined ? (info.codec || '') : (codec || '');
-        var iconSrc = this.codecIcon ? this._codecIconPath(lv, cd) : '';
-        var detail = { level: lv, label: lb, codec: cd, icon: !!this.codecIcon, iconSrc: iconSrc };
-        var last = window._lastNcmLevel;
-        if (!force && last && last.level === detail.level && last.label === detail.label && last.icon === detail.icon) {
-          return;
-        }
-        window._lastNcmLevel = detail;
-        window.dispatchEvent(new CustomEvent('ncm:level', { detail: detail }));
-      } catch (e) {}
-    },
     _judgeAudioLevel(t) {
       if (!t) return null;
       var _c = t.channels != null ? parseInt(t.channels, 10) : NaN;
@@ -8444,46 +8281,33 @@
       var ph = $('.cover-placeholder');
       if (ph) ph.textContent = '♫';
 
-      var _p = tr.path || tr.absolutePath || '';
-      if (_p && !/^https?:\/\//i.test(_p)) {
-        if (window.ncmNowPlaying) window.ncmNowPlaying.active = false;
-        this._updateSourceDot();
-      }
-      if (window.ncmNowPlaying && window.ncmNowPlaying.active) {
-        var np = window.ncmNowPlaying;
-        tr.title = np.title || tr.title;
-        tr.artist = np.artist || tr.artist;
-        tr.album = np.album || tr.album;
-        if (np.year) year = np.year;
-      } else {
-        var _rawP = String(tr.path || tr.absolutePath || '').replace(/^file:\/{1,3}/i, '');
-        if (/\.iso(\||$)/i.test(_rawP)) {
-          try {
-            var _xmlMeta = await this._fetchSacdXmlMetadata((_late) => {
-              try {
-                var _cur = this.curTrack;
-                var _same = _cur && (_cur.absolutePath || _cur.path) === (tr.absolutePath || tr.path)
-                  && String(_cur.subsong == null ? 0 : _cur.subsong) === String(tr.subsong == null ? 0 : tr.subsong);
-                if (!_same) return;
-                if (_late._exact) {
-                  if (_late.title) tr.title = _late.title;
-                  if (_late.artist) tr.artist = _late.artist;
-                  if (_late.album) tr.album = _late.album;
-                  if (_late.year) year = _late.year;
-                } else if (!(tr.title || '').trim() && _late.title) tr.title = _late.title;
-                this._renderNpTextLines(tr, year);
-              } catch (e) {}
-            });
-            if (_xmlMeta && (_xmlMeta.title || _xmlMeta.artist || _xmlMeta.album)) {
-              if (_xmlMeta._exact) {
-                if (_xmlMeta.title) tr.title = _xmlMeta.title;
-                if (_xmlMeta.artist) tr.artist = _xmlMeta.artist;
-                if (_xmlMeta.album) tr.album = _xmlMeta.album;
-                if (_xmlMeta.year) year = _xmlMeta.year;
-              } else if (!(tr.title || '').trim() && _xmlMeta.title) tr.title = _xmlMeta.title;
-            }
-          } catch (e) {}
-        }
+      var _rawP = String(tr.path || tr.absolutePath || '').replace(/^file:\/{1,3}/i, '');
+      if (/\.iso(\||$)/i.test(_rawP)) {
+        try {
+          var _xmlMeta = await this._fetchSacdXmlMetadata((_late) => {
+            try {
+              var _cur = this.curTrack;
+              var _same = _cur && (_cur.absolutePath || _cur.path) === (tr.absolutePath || tr.path)
+                && String(_cur.subsong == null ? 0 : _cur.subsong) === String(tr.subsong == null ? 0 : tr.subsong);
+              if (!_same) return;
+              if (_late._exact) {
+                if (_late.title) tr.title = _late.title;
+                if (_late.artist) tr.artist = _late.artist;
+                if (_late.album) tr.album = _late.album;
+                if (_late.year) year = _late.year;
+              } else if (!(tr.title || '').trim() && _late.title) tr.title = _late.title;
+              this._renderNpTextLines(tr, year);
+            } catch (e) {}
+          });
+          if (_xmlMeta && (_xmlMeta.title || _xmlMeta.artist || _xmlMeta.album)) {
+            if (_xmlMeta._exact) {
+              if (_xmlMeta.title) tr.title = _xmlMeta.title;
+              if (_xmlMeta.artist) tr.artist = _xmlMeta.artist;
+              if (_xmlMeta.album) tr.album = _xmlMeta.album;
+              if (_xmlMeta.year) year = _xmlMeta.year;
+            } else if (!(tr.title || '').trim() && _xmlMeta.title) tr.title = _xmlMeta.title;
+          }
+        } catch (e) {}
       }
 
       this._renderNpTextLines(tr, year);
@@ -8533,7 +8357,6 @@
       }
       this._lastLevelInfo = { level: _lvl || '', label: _lbl || '', codec: _codec || '' };
       this._refreshCodecBadges();
-      this._broadcastNcmLevel(_lvl || '', _lbl || '', _codec || '', false);
 
     },
     async _resolveCueTrackBitDepth(cuePathWithSubsong) {
@@ -8590,94 +8413,6 @@
       this._artCurCache[type] = p;
       return p;
     },
-    _cloudCoverFilePath() {
-      if (this._cloudCoverPath !== undefined) return Promise.resolve(this._cloudCoverPath);
-      var self = this;
-      var norm = function(p) { return String(p == null ? '' : p).replace(/[\/\\]+$/, ''); };
-      var pickPath = function(r) {
-        if (r == null) return '';
-        if (typeof r === 'string') return r;
-        if (typeof r === 'object') {
-          if (r.path != null) return r.path;
-          if (r.value != null) return r.value;
-          if (r.profilePath != null) return r.profilePath;
-        }
-        return '';
-      };
-      var getProfile = function() {
-        return invoke('misc.getProfilePath').then(function(r) { return norm(pickPath(r)); })
-          .catch(function() {
-            return invoke('config.getVersionInfo').then(function(r) { return norm(r && r.profilePath); })
-              .catch(function() { return ''; });
-          });
-      };
-      var getTemplate = function() {
-        if (self._themeDirName) return Promise.resolve(self._themeDirName);
-        return invoke('panel.getConfig').then(function(r) {
-          var c = r && (r.config || r);
-          return (c && c.templateName) || '';
-        }).catch(function() { return ''; });
-      };
-      return Promise.all([getProfile(), getTemplate()]).then(function(res) {
-        if (!res[0]) return '';
-        self._cloudCoverPath = res[0] + '\\webview-ui\\' + (res[1] || 'FPrism_WUI') + '\\CloudMusicApi\\temp\\cover.jpg';
-        return self._cloudCoverPath;
-      }).catch(function() { return ''; });
-    },
-    _waitCloudTrack(waitMs) {
-      var deadline = Date.now() + (waitMs || 2000);
-      var check = function() {
-        var np = window.ncmNowPlaying;
-        if (np && np.active && np.cover) return Promise.resolve(np);
-        if (Date.now() > deadline) return Promise.resolve(null);
-        return new Promise(function(res) { setTimeout(res, 150); }).then(check);
-      };
-      return check();
-    },
-    _getCloudCoverDataUrl() {
-      var np = window.ncmNowPlaying;
-      if (!(np && np.active && np.cover)) return Promise.resolve(null);
-      var url = String(np.cover);
-      if (this._cloudCoverCache && this._cloudCoverCache.url === url) return Promise.resolve(this._cloudCoverCache.dataUrl);
-      var self = this;
-      return fb.http.request('http://127.0.0.1:3000/cover2file?url=' + encodeURIComponent(url), { responseType: 'text', timeout: 10000 })
-        .catch(function() { return null; })
-        .then(function() { return self._cloudCoverFilePath(); })
-        .then(function(p) {
-          if (!p) return null;
-          return fb.file.read(p, { encoding: 'binary' });
-        })
-        .then(function(r) {
-          var du = (r && typeof r.content === 'string' && r.content.length > 200) ? ('data:image/jpeg;base64,' + r.content) : null;
-          self._cloudCoverCache = du ? { url: url, dataUrl: du } : null;
-          return du;
-        })
-        .catch(function() { self._cloudCoverCache = null; return null; });
-    },
-    _installCloudCoverFallback() {
-      if (this._artFallbackInstalled) return;
-      if (!(typeof fb !== 'undefined' && fb && fb.artwork && typeof fb.artwork.getCurrent === 'function')) return;
-      var self = this;
-      var orig = fb.artwork.getCurrent.bind(fb.artwork);
-      var cloudFallback = function(origRes) {
-        return self._waitCloudTrack(2000).then(function(np) {
-          if (!np) return origRes;
-          return self._getCloudCoverDataUrl().then(function(du) {
-            return du ? { available: true, dataUrl: du } : origRes;
-          });
-        });
-      };
-      fb.artwork.getCurrent = function(type) {
-        if ((type || 'front') !== 'front') return orig(type);
-        return orig(type).then(function(r) {
-          if (r && r.available && r.dataUrl) return r;
-          return cloudFallback(r);
-        }, function() {
-          return cloudFallback(null);
-        });
-      };
-      this._artFallbackInstalled = true;
-    },
     async refreshCover() {
       // 换歌（上一首 / 下一首 / 点播其他曲目）：配色直接从当前颜色渐变到新封面的颜色，不经过“回到中间状态”
       if (!this._colorReset) {
@@ -8690,57 +8425,38 @@
       const smImg = $('#cb-cover-img');
       var _myCov = this._coverReqId = (this._coverReqId || 0) + 1;   // 连续换歌（如跳过不存在的文件）时，只让最新一次写入封面
       this._coverUrl = null;
-      this._pendingNcmCover = false;
       if (img) { img.classList.remove('show'); img.src = ''; img.onerror = null; }
       if (smImg) { smImg.classList.remove('show'); smImg.src = ''; smImg.onerror = null; }
       try {
-        var _ncmCover = null;
-        if (window.ncmNowPlaying && window.ncmNowPlaying.active && window.ncmNowPlaying.cover) {
-          _ncmCover = window.ncmNowPlaying.cover;
-        }
-        if (_ncmCover) {
-          this._coverUrl = _ncmCover;
-          var _cErr = () => { if (img) img.classList.remove('show'); if (smImg) smImg.classList.remove('show'); };
-          if (img) { img.onerror = _cErr; img.src = _ncmCover; img.classList.add('show'); }
-          if (smImg) { smImg.onerror = _cErr; smImg.src = _ncmCover; smImg.classList.add('show'); }
-          if (!/^data:/i.test(_ncmCover) && !/^blob:/i.test(_ncmCover)) {
-            var _cq = await this._loadRemoteCoverDataUrl(_ncmCover);
-            if (_cq) this._extractCoverColors(_cq);
-          } else {
-            this._extractCoverColors(_ncmCover);
+        var r = await this._getCurArtCached('front');
+        if (_myCov !== this._coverReqId) return;
+        if (r && r.available && r.dataUrl && /^data:image\//i.test(r.dataUrl)) {
+          this._coverUrl = r.dataUrl;
+          if (img) {
+            img.onerror = () => { img.classList.remove('show'); };
+            img.src = this._coverUrl;
+            img.classList.add('show');
           }
-          if (!window.__ncmCoverTs) this._pendingNcmCover = true;
+          if (smImg) {
+            smImg.onerror = () => { smImg.classList.remove('show'); };
+            smImg.src = this._coverUrl;
+            smImg.classList.add('show');
+          }
+          this._extractCoverColors(r.dataUrl);
         } else {
-          var r = await this._getCurArtCached('front');
-          if (_myCov !== this._coverReqId) return;
-          if (r && r.available && r.dataUrl && /^data:image\//i.test(r.dataUrl)) {
-            this._coverUrl = r.dataUrl;
-            if (img) {
-              img.onerror = () => { img.classList.remove('show'); };
-              img.src = this._coverUrl;
-              img.classList.add('show');
-            }
-            if (smImg) {
-              smImg.onerror = () => { smImg.classList.remove('show'); };
-              smImg.src = this._coverUrl;
-              smImg.classList.add('show');
-            }
-            this._extractCoverColors(r.dataUrl);
-          } else {
-            this._coverUrl = null;
-            // 这首读不到封面：可能是刚跳过不存在的文件、foobar 还没切到新曲目，稍后对同一首再读一次（每首只重试一次）
-            if (this._coverRetryKey !== this._curArtKey) {
-              this._coverRetryKey = this._curArtKey;
-              setTimeout(() => {
-                if (_myCov !== this._coverReqId || this._coverUrl) return;
-                try { delete this._artCurCache['front']; delete this._artCurCache['disc']; } catch (e2) {}
-                this.refreshCover().then(() => this.refreshCl1Disc()).catch(function() {});
-              }, 800);
-            }
-            if (this._coverAccentHue !== null) {
-              this._coverAccentHue = null;
-              this._applyAccent();
-            }
+          this._coverUrl = null;
+          // 这首读不到封面：可能是刚跳过不存在的文件、foobar 还没切到新曲目，稍后对同一首再读一次（每首只重试一次）
+          if (this._coverRetryKey !== this._curArtKey) {
+            this._coverRetryKey = this._curArtKey;
+            setTimeout(() => {
+              if (_myCov !== this._coverReqId || this._coverUrl) return;
+              try { delete this._artCurCache['front']; delete this._artCurCache['disc']; } catch (e2) {}
+              this.refreshCover().then(() => this.refreshCl1Disc()).catch(function() {});
+            }, 800);
+          }
+          if (this._coverAccentHue !== null) {
+            this._coverAccentHue = null;
+            this._applyAccent();
           }
         }
       } catch (e) {
@@ -8777,13 +8493,10 @@
       try {
         var discUrl = null;
         var hasDedicatedDisc = false;
-        var isNcm = window.ncmNowPlaying && window.ncmNowPlaying.active && window.ncmNowPlaying.cover;
-        if (!isNcm) {
-          var r = await this._getCurArtCached('disc');
-          if (r && r.available && r.dataUrl && /^data:image\//i.test(r.dataUrl)) {
-            discUrl = r.dataUrl;
-            hasDedicatedDisc = true;
-          }
+        var r = await this._getCurArtCached('disc');
+        if (r && r.available && r.dataUrl && /^data:image\//i.test(r.dataUrl)) {
+          discUrl = r.dataUrl;
+          hasDedicatedDisc = true;
         }
         discUrl = discUrl || this._coverUrl;
         if (discUrl) {
@@ -9133,7 +8846,7 @@
         sel.innerHTML = '';
         function dispPlName(name) {
           const n = String(name == null ? '' : name).trim();
-          if (/webview.*buffer|^buffer$/i.test(n)) return T('☁ 云库缓冲');
+          if (/webview.*buffer|^buffer$/i.test(n)) return T('流媒体缓冲');
           const m = n.match(/^⚡\s*([^:]{1,16}):\s*(.+)$/);
           if (m) {
             const label = T(m[1].trim());
@@ -9176,7 +8889,7 @@
         sel.onchange = () => {
           var selectedOpt = sel.options[sel.selectedIndex];
           if (selectedOpt && selectedOpt.getAttribute('data-buffer') === '1') {
-            toast('云库缓冲列表不可切换', 'error');
+            toast('流媒体缓冲列表不可切换', 'error');
             if (this._userPl != null && this._userPl >= 0) sel.value = String(this._userPl);
             return;
           }
@@ -9276,7 +8989,7 @@
         if (!target) { if (done) cb(false); return; }
         const tName = String(target.name == null ? '' : target.name).trim();
         if (this._isBufferPlName(tName)) {
-          toast('云库缓冲列表不可删除', 'error');
+          toast('流媒体缓冲列表不可删除', 'error');
           if (done) cb(false);
           return;
         }
@@ -9437,6 +9150,10 @@
             if (va === null || vb === null) {
               if (va === vb) return 0;
               return va === null ? 1 : -1;       // 缺值恒排最后（不随升降序翻转）
+            }
+            if (sortKey === 'index') {            // 按轨号排序时先比碟号，再比轨号（多碟专辑才不会各碟的同号轨混在一起）
+              var da = parseInt(a.discNumber, 10) || 0, db = parseInt(b.discNumber, 10) || 0;
+              if (da !== db) return sortDesc ? db - da : da - db;
             }
             if (va < vb) return sortDesc ? 1 : -1;
             if (va > vb) return sortDesc ? -1 : 1;
@@ -11908,7 +11625,7 @@
         var target = Number(r.playlist);
         if (target !== Number(this.curPl)) {
           var sel = $('#playlistSelect');
-          // 列表不在下拉框里（例如云库缓冲列表）时不切换
+          // 列表不在下拉框里（例如流媒体缓冲列表）时不切换
           if (sel && !Array.prototype.some.call(sel.options, function(o) { return o.value === String(target); })) return;
           this.curPl = target;
           this._userPl = target;
@@ -15000,6 +14717,10 @@
                 list.sort(function(a, b) {
                   var va = sortVal(st.col, a), vb = sortVal(st.col, b);
                   if (va === null || vb === null) { if (va === vb) return 0; return va === null ? 1 : -1; }   // 缺值恒排最后
+                  if (st.col === 'index') {          // 按轨号排序时先比碟号（搜索结果里没有碟号字段时全是 0，不起作用）
+                    var dsa = parseInt(a.discNumber, 10) || 0, dsb = parseInt(b.discNumber, 10) || 0;
+                    if (dsa !== dsb) return st.dir === 'desc' ? dsb - dsa : dsa - dsb;
+                  }
                   if (va < vb) return st.dir === 'desc' ? 1 : -1;
                   if (va > vb) return st.dir === 'desc' ? -1 : 1;
                   return 0;
@@ -15095,10 +14816,6 @@
       input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) doSearch(); });
     },
     bindEvents() {
-      window.addEventListener('ncm-cover-ready', () => {
-        if (!this._pendingNcmCover) return;
-        this.refreshCover();
-      });
       var _npView = document.getElementById('view-nowplaying');
       if (_npView) {
         _npView.addEventListener('dblclick', (e) => {
@@ -15172,7 +14889,7 @@
         if (this._artCurCache) { delete this._artCurCache['front']; delete this._artCurCache['disc']; }
         clearTimeout(_artChangedTimer);
         _artChangedTimer = setTimeout(() => {
-          if (this._coverUrl || this._pendingNcmCover) return;
+          if (this._coverUrl) return;
           (async () => {
             try {
               await this.refreshCover();
@@ -15188,7 +14905,6 @@
         var _tp = tr.path || tr.absolutePath || '';
         if (!_tp || !/^https?:\/\//i.test(_tp)) {
           this._applyLocalOrderNow();
-          this._deleteCloudCoverFile();
         }
         await this.showTrack(tr);
         await this.refreshCover();
@@ -16734,7 +16450,7 @@
                 syncTrigger();
               });
             } else {
-              item.title = T('云库缓冲列表（jitQueue 内部管理，不可切换）');
+              item.title = T('流媒体缓冲列表（jitQueue 内部管理，不可切换）');
             }
             panel.appendChild(item);
           });
@@ -16966,8 +16682,6 @@
       try { return fb.artwork.getCurrent(type); } catch (e2) { return Promise.resolve(null); }
     }
   };
-
-  App._installCloudCoverFallback();
 
   window.fpReadSidecarLrc = async function(invokeFn) {
     try {

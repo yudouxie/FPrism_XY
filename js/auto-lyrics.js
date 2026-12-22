@@ -47,6 +47,24 @@
     });
   }
 
+  // 配置文件夹里的歌词文件名：专辑 - 艺术家 - 轨号 - 标题.lrc（命名规则在 lyrics-loader.js 的 centralLyricName，读写共用）
+  async function _centralFileName(invokeFn, track, cur) {
+    var t = { title: track.title, artist: track.artist, album: track.album, trackNumber: track.trackNumber, subsong: track.subsong };
+    if (!t.album || !(parseInt(t.trackNumber, 10) > 0)) {     // 传进来的曲目信息不全时，用正在播放的这首补
+      try {
+        var c = cur || _unwrapTrack(await invokeFn('playback.getCurrentTrack'));
+        if (c && String(c.title || '').trim() === String(track.title || '').trim()) {
+          t.album = t.album || c.album;
+          t.artist = t.artist || c.artist;
+          if (!(parseInt(t.trackNumber, 10) > 0)) t.trackNumber = c.trackNumber;
+          if (t.subsong == null || t.subsong === '') t.subsong = c.subsong;
+        }
+      } catch (e) {  }
+    }
+    var L = window.FPLyricsLoader;
+    return (L && L.centralLyricName ? L.centralLyricName(t) : _safeLrcName(String(t.title || 'lyrics'))) + '.lrc';
+  }
+
   function _unwrapTrack(r) {
     if (!r) return null;
     if (r.track !== undefined) return r.track || null;
@@ -256,32 +274,6 @@
     } catch (e) {
       return null;
     }
-  }
-
-  function krcToLrc(krcText) {
-    if (!krcText) return null;
-    var lines = krcText.split(/\r?\n/);
-    var lrcLines = [];
-    var metaRe = /^\[(language|ti|ar|al|hash|offset|sign):/i;
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      if (!line.trim()) continue;
-      if (metaRe.test(line)) continue;
-      var m = /^\[(\d+),(\d+)\]\s*(.*)$/.exec(line);
-      if (!m) continue;
-      var startMs = parseInt(m[1], 10);
-      var text = m[3];
-      text = text.replace(/<\d+,\d+>/g, '').trim();
-      if (!text) continue;
-      var min = Math.floor(startMs / 60000);
-      var sec = Math.floor((startMs % 60000) / 1000);
-      var ms = Math.floor((startMs % 1000) / 10);
-      var tag = '[' + min.toString().padStart(2, '0') + ':'
-        + sec.toString().padStart(2, '0') + '.'
-        + ms.toString().padStart(2, '0') + ']';
-      lrcLines.push(tag + text);
-    }
-    return lrcLines.length > 0 ? lrcLines.join('\n') : null;
   }
 
   var CREDIT_LINE_RE = /^(作词|作詞|作曲|作词者|作詞者|作曲者|製作人|制作人|词曲|詞曲|词|詞|曲|编曲|編曲|编|編|制作|製作|监制|監製|出品人|出品|发行|發行|统筹|統籌|企划|企劃|企画|混音|录音师|錄音師|录音|錄音|母带|母帶|和声|和聲|合声|吉他|贝斯|贝司|钢琴|鋼琴|鼓|弦乐|弦樂|口琴|小提琴|大提琴|经纪人|經紀|艺人统筹|協力|协力|鸣谢|鳴謝|封面设计|插画|插畫|OP|SP)\s*[:：]/i;
@@ -622,7 +614,7 @@
       var id = parts[0];
       var accesskey = parts[1];
       var url = 'http://lyrics.kugou.com/download?ver=1&client=pc&id='
-        + id + '&accesskey=' + encodeURIComponent(accesskey) + '&fmt=krc&charset=utf8';
+        + id + '&accesskey=' + encodeURIComponent(accesskey) + '&fmt=lrc&charset=utf8';
       var body = await httpGet(invokeFn, url, {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       });
@@ -633,9 +625,10 @@
         if (!content) {
           return null;
         }
-        var krcText = base64ToUtf8(content);
-        if (!krcText) return null;
-        var lrc = krcToLrc(krcText);
+        // fmt=krc 返回的是加密的二进制，没法当文本解；fmt=lrc 是明文，去掉 [id:][ar:][ti:]… 之类的头部标签即可
+        var lrc = (base64ToUtf8(content) || '').split(/\r?\n/).filter(function (ln) {
+          return !/^\[(id|ar|ti|by|hash|al|sign|total|offset|language):/i.test(ln.trim());
+        }).join('\n');
         if (!lrc || /暂无歌词|纯音乐|^\s*$/i.test(lrc)) return null;
         if (isCreditOnlyLyric(lrc)) {
           return null;
@@ -760,8 +753,8 @@
 
   function buildSourceOrder(track) {
     var region = detectRegion();
-    if (region === 'cn') return [NeteaseSource, QQMusicSource, KugouSource, LrclibSource];
-    if (trackIsCjk(track)) return [NeteaseSource, QQMusicSource, KugouSource, LrclibSource];
+    if (region === 'cn') return [KugouSource, NeteaseSource, QQMusicSource, LrclibSource];
+    if (trackIsCjk(track)) return [KugouSource, NeteaseSource, QQMusicSource, LrclibSource];
     return [LrclibSource, NeteaseSource, QQMusicSource, KugouSource];
   }
 
@@ -1199,8 +1192,6 @@
         var _base = _raw.replace(/\|.*$/, '');
         var _isIso = /\.iso(\||$)/i.test(_raw) || /\.iso$/i.test(_base);
         var _isCue = !_isIso && (/\.cue$/i.test(_base) || /subsong:/i.test(_raw) || (_cur.subsong != null && _cur.subsong > 0));
-        var _absBase = String(_cur.absolutePath || _base).replace(/^file:\/{1,3}/i, '').replace(/\|.*$/, '');
-        var _dir = _absBase.replace(/[\\/][^\\/]+$/, '');
 
         if (_isIso) {
           try {
@@ -1220,26 +1211,13 @@
           } catch(e) {}
         }
 
-        var _lrcPath = null;
-        if (_isCue) {
-          var _tn = '';
-          if (_cur.subsong != null) _tn = String(_cur.subsong);
-          if (!_tn) {
-            var _sm = /subsong:(\d+)/i.exec(_raw);
-            if (_sm) _tn = _sm[1];
-          }
-          var _title = String(_cur.title || track.title || '').trim();
-          if (_tn && _title) _lrcPath = _dir + '\\' + _safeLrcName(_tn.padStart(2, '0') + '. ' + _title) + '.lrc';
-        } else {
-          _lrcPath = _absBase.replace(/\.[^.]+$/, '.lrc');
-        }
-        if (_lrcPath) {
-          var _exist = await invokeFn('file.exists', { path: _lrcPath }).catch(function() { return null; });
-          if (_exist && _exist.exists) {
-            var _readRes = await invokeFn('file.read', { path: _lrcPath }).catch(function() { return null; });
-            if (_readRes && _readRes.content && _readRes.content.length > 10 && !isCreditOnlyLyric(_readRes.content)) {
-              return { success: true, lyrics: _readRes.content, source: 'local', sourceLabel: T('本地歌词'), score: 100, saved: true, hasTranslation: true };
-            }
+        // 本地歌词（音轨目录、配置文件夹）统一交给 lyrics-loader 去找，这里不再重复一套
+        var _Ld = window.FPLyricsLoader;
+        if (_Ld && !_isIso) {
+          var _loc = _isCue ? await _Ld.getCueSidecarLrc(invokeFn, _cur) : await _Ld.getSidecarLrc(invokeFn);
+          var _locTxt = _loc && (_loc.wordText || _loc.lrcText);
+          if (_locTxt && _locTxt.length > 10) {
+            return { success: true, lyrics: _locTxt, source: 'local', sourceLabel: T('本地歌词'), score: 100, saved: true, hasTranslation: true };
           }
         }
       }
@@ -1476,7 +1454,7 @@
             }).catch(function () { return null; });
             saved = !!(w2 && w2.success);
             if (!saved) {
-              var w3 = await _writeCfgLyrics(invokeFn, lrcName, lrc);
+              var w3 = await _writeCfgLyrics(invokeFn, await _centralFileName(invokeFn, track, curTrackObj), lrc);
               saved = !!(w3 && w3.success);
             }
           }
@@ -1496,19 +1474,7 @@
       }
       if (!saved) {
         try {
-          var _cfgName = lrcName;
-          if (!_cfgName) {
-            var _cfgTitle = String(track.title || '').trim();
-            var _cfgTn = (track.subsong != null && track.subsong !== '') ? String(track.subsong) : '';
-            if (!_cfgTn) {
-              var _cfgSm = /subsong:(\d+)/i.exec(String(track.handle || track.fullPath || track.id || track.path || ''));
-              if (_cfgSm) _cfgTn = _cfgSm[1];
-            }
-            var _cfgBase = _cfgTn && _cfgTitle
-              ? _cfgTn.padStart(2, '0') + '. ' + _cfgTitle
-              : String(track.absolutePath || track.path || '').split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
-            _cfgName = _safeLrcName(_cfgBase) + '.lrc';
-          }
+          var _cfgName = await _centralFileName(invokeFn, track, curTrackObj);
           var cfgRes = await _writeCfgLyrics(invokeFn, _cfgName, lrc);
           saved = !!(cfgRes && cfgRes.success);
         } catch (e) {  }

@@ -142,9 +142,6 @@
       const subs = [
         this.onEvent('playback:trackChanged', () => this._loadCurrent()),
         this.onEvent('metadb:changed', () => { this._updateCover(); this._kickLyricReload(); }),
-        window.addEventListener('ncm-cover-ready', () => {
-          if (this._pendingNcmCover) this._updateCover();
-        }),
         this.onEvent('playback:stateChanged', (e) => {
           const st = e && (e.state ?? e.stateText);
           if (this.view) this.view.setAttribute('data-cd-state', st === 'playing' ? 'playing' : 'paused');
@@ -279,23 +276,6 @@
 
     async _updateCover() {
       try {
-        var isNcm = window.ncmNowPlaying && window.ncmNowPlaying.active && window.ncmNowPlaying.cover;
-        if (isNcm) {
-          var lc = window.ncmNowPlaying.cover;
-          if (this.coverImg) {
-            this.coverImg.onerror = () => this.coverImg.classList.remove('show');
-            this.coverImg.src = lc;
-            this.coverImg.classList.add('show');
-          }
-          if (this.discRotation && lc) {
-            this.discRotation.style.backgroundImage = 'url("' + lc + '")';
-            this.discRotation.classList.add('has-cover');
-          }
-          if (this.discLabel) this.discLabel.textContent = '';
-          if (!window.__ncmCoverTs) this._pendingNcmCover = true;
-          return;
-        }
-        this._pendingNcmCover = false;
         const track = unwrapTrackRes(await this._invokeSafe('playback.getCurrentTrack'));
         if (!track || !track.path || !this.coverImg) {
           if (this.coverImg) {
@@ -344,9 +324,6 @@
           if (discUrl) hasDedicatedDisc = true;
         }
         discUrl = discUrl || coverUrl;
-        if (!discUrl && window.ncmNowPlaying && window.ncmNowPlaying.active && window.ncmNowPlaying.cover) {
-          discUrl = window.ncmNowPlaying.cover;
-        }
         if (this.discRotation && discUrl) {
           this.discRotation.style.backgroundImage = `url(${discUrl})`;
           this.discRotation.style.backgroundSize = 'cover';

@@ -216,7 +216,7 @@
     }
 
     // ---------- 数据订阅 ----------
-    // 订阅首次需要时建立并常驻，不反复退订，避免最小化/切视图后数据链断掉
+    // 订阅在可见时建立、不可见时退订；最小化/切视图后的恢复靠 activate 重订和下面的看门狗
     var active = false, subId = null, subscribing = false, pulling = false, fb = bridge();
     var lastDataTs = 0, fails = 0;
 
@@ -232,6 +232,7 @@
             return;
           }
           subId = s.subscriptionId || (s.data && s.data.subscriptionId) || null;
+          if (!active) { unsubscribeNow(); return; }   // 订阅返回时已经不可见了，马上退掉
           pull();
         });
       }).catch(function (e) {
@@ -246,12 +247,21 @@
       if (subId) pull(); else subscribe();
     }
 
+    // 不显示时退订：否则这路订阅一直挂着，别的程序在前台时插件会不停往控制台写“降低频谱推送”的提示
+    function unsubscribeNow() {
+      if (subId && fb) {
+        try { fb.invoke('audio.unsubscribeSpectrum', { subscriptionId: subId }).catch(function () { }); } catch (e) { }
+      }
+      subId = null;
+    }
+
     function deactivate() {
       if (!active) return;
       active = false;
       pulling = false;
       state.left.target = 0;
       state.right.target = 0;
+      unsubscribeNow();
     }
 
     function pull() {
@@ -354,10 +364,7 @@
     return {
       destroy: function () {
         deactivate();
-        if (subId && fb) {
-          try { fb.invoke('audio.unsubscribeSpectrum', { subscriptionId: subId }); } catch (e) { }
-        }
-        subId = null;
+        unsubscribeNow();
         host.innerHTML = '';
       }
     };

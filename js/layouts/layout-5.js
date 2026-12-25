@@ -140,6 +140,7 @@
 
     _bindPlaybackEvents() {
       const subs = [
+        (() => { const h = () => this._loadLyrics(); window.addEventListener('fp-lyrics-changed', h); return () => window.removeEventListener('fp-lyrics-changed', h); })(),
         this.onEvent('playback:trackChanged', () => this._loadCurrent()),
         this.onEvent('metadb:changed', () => { this._updateCover(); this._kickLyricReload(); }),
         this.onEvent('playback:stateChanged', (e) => {

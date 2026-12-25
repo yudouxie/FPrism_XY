@@ -968,6 +968,7 @@ body[data-cb-bottom="true"] #sidebar {
   text-overflow: ellipsis;
   cursor: pointer;
   -webkit-app-region: no-drag;
+  transition: opacity .3s ease;   /* 换曲、暂停时淡入淡出 */
 }
 .tb-np-info:hover { color: var(--text-primary); }
 body.pip-video #tb-now-link,

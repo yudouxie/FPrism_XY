@@ -1,5 +1,14 @@
 Upgrade Log:
 
+FPrism_XY v1.90 (2026-12-25)
+增加单行歌词栏：在播放控制栏上方显示当前一行歌词（设置里可关闭）；
+增加歌词右键菜单及对应功能：响应区域为正在播放视图的歌词区，单行歌词栏及播放按钮（仅在设置打开单行歌词栏时）；
+歌词右键菜单项为：重新搜索、编辑歌词、选择歌词文件（临时载入或保存）、删除歌词并不再自动下载这首；
+“不再自动下载”的曲目记在配置文件夹 lyrics 里的 _nolyric.txt；
+增加歌词保存位置的“曲目所在目录”选项（音频旁与音频同名的 .lrc），手工编辑的歌词同样按这个位置保存；
+增加设置页“歌词”里的读取顺序说明；
+优化标题栏曲目信息：切歌时淡出再淡入；
+单行歌词栏另有快捷临时隐藏方式有待用户自行发现。
 
 FPrism_XY v1.82 (2026-12-21)
 修复在媒体库里删除磁盘文件后，库视图不自动刷新的问题：foobar2000 确认删除、库移除条目后，视图自动刷新，并保持已展开的文件夹和滚动位置；有搜索结果时也同步刷新；
@@ -200,6 +209,17 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.90 (2026-12-25)
+
+Added a single-line lyric bar above the playback control bar that shows the current lyric line (can be turned off in Settings).
+Added a lyrics right-click menu and its functions: it responds in the lyrics area of the Now Playing view, and on the single-line lyric bar and the play button (the last two only when the single-line lyric bar is turned on in Settings).
+The lyrics right-click menu items are: search again, edit lyrics, choose a lyric file (load temporarily or save), and delete lyrics and stop auto-download for this track.
+Tracks set to stop auto-download are recorded in _nolyric.txt in the lyrics folder of the configuration folder.
+Added a "track folder" option for the lyric save location (a same-name .lrc next to the audio); lyrics edited by hand are saved to the same location.
+Added a note on the lyric lookup order in the lyrics section of Settings.
+Optimised the track info in the title bar: it now fades out and in when the track changes.
+The single-line lyric bar also has a quick way to hide it temporarily, which is left for users to discover.
 
 FPrism_XY v1.82 (2026-12-21)
 

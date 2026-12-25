@@ -19,13 +19,14 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=276">
+<link rel="stylesheet" href="css/style.css?v=277">
 
 
 <link rel="stylesheet" href="css/layouts/layout-classic.css?v=35">
 <link rel="stylesheet" href="css/layouts/layout-sidebar.css?v=19">
 <link rel="stylesheet" href="css/layouts/layout-immersive.css?v=20">
 <link rel="stylesheet" href="css/layouts/layout-lyrics.css?v=39">
+<link rel="stylesheet" href="css/lyric-bar.css?v=10">
 <link rel="stylesheet" href="css/layouts/layout-5.css?v=58">
 
 <link rel="stylesheet" href="css/layouts/layout-spectrum.css?v=5">
@@ -96,6 +97,8 @@
       <canvas id="cb-spectrum"></canvas>
     </div>
   </header>
+
+  <div id="lyric-bar" aria-hidden="true"><div class="lb-view"><span class="lb-text"></span></div></div>
 
   <div id="app-body">
 
@@ -562,7 +565,7 @@
           <div class="about-group">
             <h3 data-i18n="主题信息">主题信息</h3>
             <div id="themeInfo"><div class="sysinfo-about">
-              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.82]</span></p>
+              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.90]</span></p>
               <p class="sysinfo-copy">@yudouxie + AI</p>
               <p class="sysinfo-links">foo_ui_webview2 2.3.0 or above</p>
             </div></div>
@@ -871,13 +874,17 @@
         </div>
         <div class="settings-group">
           <h3 data-i18n="歌词">歌词</h3>
+          <label><input type="checkbox" id="chkLyricBar" checked> <span data-i18n="单行歌词栏">单行歌词栏</span></label>
           <label>歌词保存位置:
             <select id="selLyricSave">
               <option value="folder">配置文件夹中的 lyrics 文件夹（默认）</option>
+              <option value="trackdir">曲目所在目录（与音频同名的 .lrc）</option>
               <option value="embedded">内嵌到音频标签</option>
             </select>
           </label>
           <div class="settings-hint" data-i18n="此处只管主题自带的歌词下载。若使用 ESLyric 组件，另有设置，两者互相独立。">此处只管主题自带的歌词下载。若使用 ESLyric 组件，另有设置，两者互相独立。</div>
+          <div class="settings-hint" data-i18n="读取顺序：① 曲目所在目录里的同名歌词文件 → ② 配置文件夹 lyrics 里的歌词 → ③ 音频内嵌的歌词 → ④ 在线下载。带时间轴的歌词优先于纯文本。">读取顺序：① 曲目所在目录里的同名歌词文件 → ② 配置文件夹 lyrics 里的歌词 → ③ 音频内嵌的歌词 → ④ 在线下载。带时间轴的歌词优先于纯文本。</div>
+          <div class="settings-hint" data-i18n="右击歌词视图（开着单行歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。">右击歌词视图（开着单行歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。</div>
         </div>
         <div class="settings-group">
           <h3 data-i18n="播放列表与媒体库">播放列表与媒体库</h3>
@@ -953,7 +960,7 @@
 <script src="js/ui-scale.js?v=7"></script>
 <script src="js/icons.js?v=11"></script>
 
-<script src="js/i18n.js?v=172"></script>
+<script src="js/i18n.js?v=183"></script>
 <script src="js/i18n-ru.js?v=11"></script>
 <script src="js/i18n-de.js?v=10"></script>
 <script src="js/i18n-fr.js?v=9"></script>
@@ -966,14 +973,16 @@
 
 <script src="js/win-snap.js?v=1"></script>
 <script src="js/menu-i18n.js?v=8"></script>
-<script src="js/app.js?v=739"></script>
+<script src="js/app.js?v=747"></script>
 
 
-<script src="js/auto-lyrics.js?v=51"></script>
+<script src="js/auto-lyrics.js?v=53"></script>
 
 <script src="js/karaoke.js?v=4"></script>
 
-<script src="js/lyrics-loader.js?v=25"></script>
+<script src="js/lyrics-loader.js?v=31"></script>
+<script src="js/lyric-bar.js?v=12"></script>
+<script src="js/lyric-edit.js?v=11"></script>
 
 
 
@@ -995,11 +1004,11 @@
 
 
 
-<script src="js/layouts/layout-lyrics.js?v=40"></script>
+<script src="js/layouts/layout-lyrics.js?v=41"></script>
 
-<script src="js/layouts/layout-5.js?v=50"></script>
+<script src="js/layouts/layout-5.js?v=51"></script>
 
-<script src="js/layouts/fly-lyrics.js?v=14"></script>
+<script src="js/layouts/fly-lyrics.js?v=15"></script>
 
 
 <script src="js/layouts/layout-joy.js?v=82"></script>

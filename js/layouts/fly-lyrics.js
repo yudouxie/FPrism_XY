@@ -70,6 +70,7 @@
 
     _bindEvents() {
       this._unsub.push(
+        (() => { const h = () => this.load(); window.addEventListener('fp-lyrics-changed', h); return () => window.removeEventListener('fp-lyrics-changed', h); })(),
         this.onEvent('playback:trackChanged', () => this.load()),
         this.onEvent('playback:time', (e) => {
           const t = (e && (e.time ?? e.position)) ?? (typeof e === 'number' ? e : null);

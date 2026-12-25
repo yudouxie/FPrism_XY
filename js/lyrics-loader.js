@@ -400,6 +400,7 @@
         track = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
       } catch (e) { }
       if (!track || !track.path) return null;
+      if (await isBlocked(invoke, track)) return null;      // 用户选了“不再自动下载这首”
 
       var key = buildTrackKey(track);
 
@@ -484,6 +485,147 @@
     _failCache.clear();
   }
 
+  // “不再自动下载”名单：配置文件夹 lyrics 里的 _nolyric.txt，每行一首（命名同 centralLyricName）。启动后第一次用到时读入内存
+  var _blocked = null;
+  async function blockFile(invoke) {
+    var d = await getProfileLyricsDir(invoke);
+    return d ? d + '\\_nolyric.txt' : '';
+  }
+  async function loadBlocked(invoke) {
+    if (_blocked) return _blocked;
+    var set = new Set();
+    try {
+      var f = await blockFile(invoke);
+      var t = f ? await readSidecarText(invoke, f) : null;
+      if (t) t.split(/\r?\n/).forEach(function (l) { l = l.trim(); if (l) set.add(l); });
+    } catch (e) { }
+    _blocked = set;
+    return set;
+  }
+  async function isBlocked(invoke, cur) {
+    try { return !!cur && (await loadBlocked(invoke)).has(centralLyricName(cur)); } catch (e) { return false; }
+  }
+  async function setBlocked(invoke, cur, on) {
+    try {
+      var set = await loadBlocked(invoke), name = centralLyricName(cur);
+      if (set.has(name) === !!on) return true;
+      if (on) set.add(name); else set.delete(name);
+      var f = await blockFile(invoke), d = await getProfileLyricsDir(invoke);
+      if (!f) return false;
+      await invoke('file.mkdir', { path: d }).catch(function () { return null; });
+      var w = await invoke('file.write', { path: f, content: Array.from(set).join('\r\n') }).catch(function () { return null; });
+      return !!(w && (w.success || w.ok));
+    } catch (e) { return false; }
+  }
+
+  function forgetTrack(cur) {
+    var key = buildTrackKey(cur);
+    _resultCache.delete(key);
+    _failCache.delete(key);
+    _autoFetchedKeys.delete(key);
+    _tempLyrics.delete(key);
+    try { if (window.autoLyricsClearCache) window.autoLyricsClearCache(); } catch (e) { }
+  }
+
+  // 删掉配置文件夹里这首的歌词文件（能删就删，删不了就清空内容；读取时空文件视为没有）
+  async function removeCentralFile(invoke, cur) {
+    var d = await getProfileLyricsDir(invoke);
+    if (!d) return false;
+    var p = d + '\\' + centralLyricName(cur) + '.lrc';
+    var ex = await invoke('file.exists', { path: p }).catch(function () { return null; });
+    if (!(ex && ex.exists)) return false;
+    await invoke('file.delete', { path: p }).catch(function () { return null; });
+    var ex2 = await invoke('file.exists', { path: p }).catch(function () { return null; });
+    if (ex2 && ex2.exists === false) return true;
+    var w = await invoke('file.write', { path: p, content: '' }).catch(function () { return null; });
+    return !!(w && (w.success || w.ok));
+  }
+
+  // 给右键菜单用：这首歌现在的状态
+  async function getLyricState(invoke) {
+    var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}).catch(function () { return null; }));
+    if (!cur) return null;
+    var d = await getProfileLyricsDir(invoke);
+    var ex = d ? await invoke('file.exists', { path: d + '\\' + centralLyricName(cur) + '.lrc' }).catch(function () { return null; }) : null;
+    return { blocked: await isBlocked(invoke, cur), hasCentral: !!(ex && ex.exists) };
+  }
+
+  // 删除这首的歌词，并记入“不再自动下载”
+  async function deleteLyrics(invoke) {
+    try {
+      var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      if (!cur) return { success: false, error: 'no-track' };
+      await removeCentralFile(invoke, cur);
+      forgetTrack(cur);
+      var ok = await setBlocked(invoke, cur, true);
+      return { success: ok, error: ok ? '' : 'block-write-failed' };
+    } catch (e) { return { success: false, error: (e && e.message) || String(e) }; }
+  }
+
+  // 恢复这首的自动下载
+  async function unblockLyrics(invoke) {
+    var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}).catch(function () { return null; }));
+    if (!cur) return false;
+    forgetTrack(cur);
+    return await setBlocked(invoke, cur, false);
+  }
+
+  // 重新搜索：删掉配置文件夹里这首的旧歌词、清掉各处缓存、解除“不再下载”，再联网搜一次
+  async function researchLyrics(invoke) {
+    try {
+      var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      if (!cur) return { success: false, error: 'no-track' };
+      await removeCentralFile(invoke, cur);
+      forgetTrack(cur);
+      await setBlocked(invoke, cur, false);
+      var r = isCueTrack(cur) ? await loadCue(invoke, cur) : await loadFull(invoke);
+      return { success: !!r, result: r || null };
+    } catch (e) { return { success: false, error: (e && e.message) || String(e) }; }
+  }
+
+  // 手动输入的歌词：写进配置文件夹的 lyrics（命名与下载的歌词相同），并顶替这首的缓存
+  // 返回 { success, path, shadowed }：shadowed = 保存后实际读到的仍不是刚存的（音轨旁有同名歌词文件，优先级更高）
+  async function saveManualLyrics(invoke, text) {
+    try {
+      text = String(text || '');
+      if (!text.trim()) return { success: false, error: 'empty' };
+      var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      if (!cur) return { success: false, error: 'no-track' };
+      var path = '', w = null;
+      var mode = ''; try { mode = localStorage.getItem('fb2k_lyric_save') || ''; } catch (e) {}
+      if (mode === 'embedded' && !isCueTrack(cur) && !/\.iso(\||$)/i.test(String(cur.path || ''))) {   // 选了“内嵌到音频标签”：和自动下载的歌词一样写进标签，失败再退回配置文件夹
+        var cfg = (window.autoLyricsConfig && window.autoLyricsConfig.get && window.autoLyricsConfig.get()) || {};
+        w = await invoke('lyrics.save', { path: cur.path, lyrics: text, format: 'lrc', target: cfg.saveTarget || ['embedded'], tagName: cfg.saveTag }).catch(function () { return null; });
+        if (w && w.success) { path = String(cur.path || ''); } else { w = null; }
+      } else if (mode === 'trackdir' && !isCueTrack(cur)) {      // 设置里选了“曲目所在目录”：写到音轨旁边，失败再退回配置文件夹
+        var ap = String(cur.absolutePath || cur.path || '').replace(/^file:\/{1,3}/i, '').replace(/\|.*$/, '');
+        if (/^[A-Za-z]:[\\\/]|^\\\\/.test(ap)) {
+          path = ap.replace(/\.[^.\\\/]+$/, '') + '.lrc';
+          w = await invoke('file.write', { path: path, content: text }).catch(function () { return null; });
+          if (!(w && (w.success || w.ok))) { path = ''; w = null; }
+        }
+      }
+      if (!w) {
+        var pDir = await getProfileLyricsDir(invoke);
+        if (!pDir) return { success: false, error: 'no-profile' };
+        path = pDir + '\\' + centralLyricName(cur) + '.lrc';
+        await invoke('file.mkdir', { path: pDir }).catch(function () { return null; });
+        w = await invoke('file.write', { path: path, content: text }).catch(function (e) { return { success: false, error: (e && e.message) || String(e) }; });
+        if (!(w && (w.success || w.ok))) return { success: false, error: (w && (w.error || w.message)) || 'write-failed' };
+      }
+      await setBlocked(invoke, cur, false);
+      var key = buildTrackKey(cur);
+      _failCache.delete(key);
+      var res = makeResult(text, '外置文件', 0);
+      cacheResult(key, res);
+      var got = isCueTrack(cur) ? await getCueSidecarLrc(invoke, cur) : await getLocalOrEmbedded(invoke);
+      var shadowed = !!(got && String(got.lrcText || '').trim() !== text.trim());
+      return { success: true, path: path, shadowed: shadowed };
+    } catch (e) {
+      return { success: false, error: (e && e.message) || String(e) };
+    }
+  }
+
   // 本地文件与内嵌/宿主歌词的取舍：有时间轴（同步）的歌词优先；同样是同步或同样不是同步时，音轨所在目录里的同名歌词文件优先
   // （分轨 CUE 的每个音轨本身就是单独的文件，同名即分轨文件名）
   async function getLocalOrEmbedded(invoke) {
@@ -494,7 +636,31 @@
     return local || api || null;
   }
 
+  // 临时载入：只放在内存里，不写任何文件；这首歌在本次运行期间优先用它，重启主题后失效
+  var _tempLyrics = new Map();
+  async function setTempLyrics(invoke, text) {
+    try {
+      text = String(text || '');
+      if (!text.trim()) return { success: false, error: 'empty' };
+      var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      if (!cur) return { success: false, error: 'no-track' };
+      var key = buildTrackKey(cur);
+      _failCache.delete(key);
+      _tempLyrics.set(key, makeResult(text, '外置文件', 0));
+      return { success: true };
+    } catch (e) { return { success: false, error: (e && e.message) || String(e) }; }
+  }
+  async function getTempLyrics(invoke, ti) {
+    if (!_tempLyrics.size) return null;
+    try {
+      var cur = ti || unwrapTrack(await invoke('playback.getCurrentTrack', {}));
+      return cur ? (_tempLyrics.get(buildTrackKey(cur)) || null) : null;
+    } catch (e) { return null; }
+  }
+
   async function loadFull(invoke) {
+    var tmp = await getTempLyrics(invoke);
+    if (tmp) return tmp;
     var r = await getLocalOrEmbedded(invoke);
     if (r) return r;
 
@@ -521,6 +687,8 @@
   async function loadCue(invoke, trackInfo) {
     var ti = trackInfo;
     if (!ti) { try { ti = unwrapTrack(await invoke('playback.getCurrentTrack', {})); } catch (e) { ti = null; } }
+    var tmp = await getTempLyrics(invoke, ti);
+    if (tmp) return tmp;
     if (isIsoTrack(ti)) {
       var r0 = await getViaLyricsApi(invoke);
       if (r0) return r0;
@@ -538,6 +706,8 @@
   }
 
   async function reloadLocal(invoke) {
+    var tmp = await getTempLyrics(invoke);
+    if (tmp) return tmp;
     try {
       var cur = unwrapTrack(await invoke('playback.getCurrentTrack', {}));
       if (cur && cur.path) {
@@ -610,6 +780,13 @@
     centralLyricName: centralLyricName,
     tryAutoFetch: tryAutoFetch,
     clearAutoFetchCache: clearAutoFetchCache,
+    saveManualLyrics: saveManualLyrics,
+    setTempLyrics: setTempLyrics,
+    getLyricState: getLyricState,
+    deleteLyrics: deleteLyrics,
+    unblockLyrics: unblockLyrics,
+    researchLyrics: researchLyrics,
+    readLyricFile: readLrcFile,
     buildTrackKey: buildTrackKey,
     loadFull: loadFull,
     loadCue: loadCue,

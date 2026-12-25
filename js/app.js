@@ -2365,7 +2365,8 @@
       }
       // 歌词保存位置（自动下载歌词后写到哪）
       var _ls = $('#selLyricSave');
-      var _lsv = localStorage.getItem('fb2k_lyric_save') === 'embedded' ? 'embedded' : 'folder';
+      var _lsv = localStorage.getItem('fb2k_lyric_save');
+      if (_lsv !== 'embedded' && _lsv !== 'trackdir') _lsv = 'folder';
       var _applyLyricSave = function(v) {
         try { if (window.autoLyricsConfig) window.autoLyricsConfig.set('saveMode', v); } catch (e) {}
       };
@@ -3909,7 +3910,7 @@
         'fb2k_pl_view_mode', 'fb2k_pl_sort', 'fb2k_pl_grid_sort', 'fb2k_pl_grid_size',
         'fb2k_pl_columns', 'fb2k_pl_col_widths_g', 'fb2k_pl_col_aligns',
         'fb2k_bio_proxy', 'bio_layout_mode', 'bio_image_ratio', 'bio_swapped', 'bio_feather_edge',
-        'fb2k_accent_mode', 'fb2k_accent_hex', 'fb2k_follow_playing', 'fb2k_sidebar_mode', 'fb2k_start_view', 'fb2k_last_view', 'fb2k_np_tools_autohide', 'fb2k_lyric_save', 'fb2k_hide_scrollbar', 'fb2k_pl_group'
+        'fb2k_accent_mode', 'fb2k_accent_hex', 'fb2k_follow_playing', 'fb2k_sidebar_mode', 'fb2k_start_view', 'fb2k_last_view', 'fb2k_np_tools_autohide', 'fb2k_lyric_save', 'fb2k_lyric_bar', 'fb2k_hide_scrollbar', 'fb2k_pl_group'
       ];
       try { window.localStorage.removeItem('fp_start_eff'); } catch (e) {}
       try {
@@ -7541,9 +7542,20 @@
       if (link) link.classList.toggle('is-playing', on);
       if (info) {
         var txt = on ? (this._npInfoText || '') : '';
-        info.textContent = txt;
-        info.title = on ? (this._npInfoFull || '') : '';
-        info.hidden = !txt;
+        var tip = on ? (this._npInfoFull || '') : '';
+        info.title = tip;
+        if (this._npFadeT) { clearTimeout(this._npFadeT); this._npFadeT = null; }
+        if (info.textContent === txt) { info.hidden = !txt; info.style.opacity = ''; return; }
+        // 内容变了：旧的淡出（0.3 秒），再换字淡入
+        var swap = function () {
+          info.textContent = txt;
+          info.hidden = !txt;
+          if (txt) { info.style.opacity = '0'; void info.offsetWidth; info.style.opacity = ''; }
+        };
+        if (info.textContent && !info.hidden) {
+          info.style.opacity = '0';
+          this._npFadeT = setTimeout(function () { this._npFadeT = null; swap(); }.bind(this), 300);
+        } else swap();
       }
     },
     // 一行信息：标题（超过30字符则取前27字符加“...”）+ 采样率 / 位深 / 编码 / 码率
@@ -15653,6 +15665,7 @@
       document.addEventListener('contextmenu', e => {
         if (e.target.closest('#topbar')) return;
         if (e.target.closest('#plHeader')) return;
+        if (window.FPIsLyricZone && window.FPIsLyricZone(e.target)) return;   // 歌词区：由 lyric-edit.js 弹歌词菜单，不再弹文件操作菜单
         if (e.target.closest('#playlistContainer')) {
           e.preventDefault();
           return;
@@ -16673,6 +16686,17 @@
   window.removeDiscArcText = removeDiscArcText;
   window.fpActivateView = function(id) { App._activateView(id); };
   window.fpInitCustomSelects = function() { App._initCustomSelects(); };
+  // 与控制栏频谱同一套色相的起点和跨度（歌词栏取色用），只读
+  window.FPSpectrumHue = function() {
+    var info = App._spectrumColorInfo();
+    var custom = App.spectrumColorSource === 'custom';
+    return {
+      // 跟随主题色时只取频谱 135° 色带中间靠近主题色的 90°（舍去两端）
+      start: custom ? (App.spectrumBaseHue || 0) : (((info.hue - 45) % 360) + 360) % 360,
+      span: custom ? 360 : 90,
+      neutral: !!info.neutral
+    };
+  };
   window.FPCurArtGet = function(type, trackPath) {
     try {
       var p = String(trackPath || '');

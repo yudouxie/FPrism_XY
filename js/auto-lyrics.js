@@ -13,7 +13,7 @@
     requestTimeout: 15000,
     lrclibTimeout: 6000,
     lyricRegion: 'auto',
-    saveMode: 'folder',        // 'folder'：存到配置文件夹中的 lyrics 文件夹（默认，不改音频文件）；'embedded'：内嵌到音频标签
+    saveMode: 'folder',        // 'folder'：存到配置文件夹中的 lyrics 文件夹（默认，不改音频文件）；'trackdir'：存到曲目所在目录（同名 .lrc）；'embedded'：内嵌到音频标签
     saveTarget: ['embedded'],
     saveTag: 'LYRICS'
   };
@@ -1396,7 +1396,7 @@
       var isIsoFile = /\.iso(\||$)/i.test(rawPath) || /\.iso$/i.test(basePath);
 
       var _trackSub = (track.subsong != null && track.subsong !== '') ? Number(track.subsong) : NaN;
-      var _folderOnly = (CONFIG.saveMode !== 'embedded');
+      var _folderOnly = (CONFIG.saveMode === 'folder');
       if (_folderOnly && !isIsoFile) {
         // 默认：不写音频标签、不写音频旁的文件，统一落到下面的“配置文件夹中的 lyrics 文件夹”
       } else if (!isIsoFile && (/\.cue$/i.test(basePath) || /subsong:/i.test(rawPath) || (curTrackObj && curTrackObj.subsong != null && curTrackObj.subsong > 0) || _trackSub > 0)) {
@@ -1462,6 +1462,13 @@
       } else if (/\.iso(\||$)/i.test(track.path || '')) {
         var isoXmlSaved = await _saveToSacdXml(track, lrc, invokeFn);
         saved = !!isoXmlSaved;
+      } else if (CONFIG.saveMode === 'trackdir') {
+        // 曲目所在目录：与音频同名的 .lrc；写不进去（只读、无权限等）时，下面会退回配置文件夹
+        if (_isAbsoluteFsPath(absBase)) {
+          var _tdPath = absBase.replace(/\.[^.\\\/]+$/, '') + '.lrc';
+          var _tdw = await invokeFn('file.write', { path: _tdPath, content: lrc }).catch(function () { return null; });
+          saved = !!(_tdw && (_tdw.success || _tdw.ok));
+        }
       } else {
         var saveRes = await invokeFn('lyrics.save', {
           path: track.path,
@@ -1513,6 +1520,7 @@
 
   window.autoFetchLyrics = autoFetchLyrics;
   window.autoLyricsConfig = { set: setConfig, get: getConfig };
+  window.autoLyricsClearCache = function () { _lyricCache.clear(); };
   window.autoLyricsCalcScore = calcMatchScore;
   window.autoLyricsIsCreditOnly = isCreditOnlyLyric;
   window.fetchSacdXmlLyrics = _fetchSacdXmlLyrics;

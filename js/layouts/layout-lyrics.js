@@ -127,6 +127,7 @@
 
 _bindEvents() {
       this._unsubscribers.push(
+        (() => { const h = () => this._loadLyrics(); window.addEventListener('fp-lyrics-changed', h); return () => window.removeEventListener('fp-lyrics-changed', h); })(),
         this.onEvent('playback:trackChanged', () => {
           this._loadLyrics();
           this._refreshTrackLength();

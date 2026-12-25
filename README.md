@@ -10,27 +10,33 @@
 
 本主题基于 **FPrism WUI**（[henanzheng/FPrism_WUI](https://github.com/henanzheng/FPrism_WUI)，Cloud@2210 版本）修改而来，已征得原作者同意。作者：@yudouxie + AI。
 
-### 主要特点
-
-- 八种正在播放布局：经典 / 侧栏 / 沉浸 / 歌词 / 旋转 CD / 星光频谱 / 极简大字 / 山脉频谱；
-- 媒体库浏览：专辑 / 艺术家 / 流派 / 文件夹；列表可展开看曲目；双击发送到当前播放列表并播放，右键可创建智能列表；
-- 对“整轨 + CUE”“单曲文件 + CUE”的重复条目自动过滤（可在设置里关闭）；
-- 播放列表（虚拟滚动、专辑分组、网格视图）、播放队列、全局搜索、曲目搜索；
-- 歌词显示（悬浮歌词、桌面歌词需另装 ESLyric 组件）、视频播放；
-- 中、英、日、韩等多语言界面；
-- 详细的播放 / 界面 / 频谱设置。
-
-完整改动见 [Upgrade Log.txt](Upgrade%20Log.txt)。
-
+### 适合颜值追求
+### 适合细节追求
 ### 适合大量本地音乐
 
-如果你的音乐主要存在本地硬盘或 NAS 上、且数量很大，这个主题会特别适合你。本主题的重点除颜值外，放在了媒体库与列表对曲库的组织与呈现上：
+- **媒体库**：
+  - **CUE除重**：自动处理同一张唱片的整轨与分轨、外部 CUE 与内嵌 CUE 重复的问题，实际加入的曲目比应有的少时会提示，标签信息还没读取的曲目也会提示读取方法；
+  - **库检查**：媒体库工具栏的按钮会列出库里标签信息还没读取的 CUE 和音频文件，方便你找出有问题的文件；
+  - **浏览**：按专辑 / 艺术家 / 流派 / 文件夹四种方式浏览，列表可展开看曲目，文件夹视图按真实目录结构显示；
+  - **搜索**：曲库搜索支持关键词和 foobar2000 查询语法，文件夹视图里命中的项目自动展开，并带“全部展开 / 全部折叠”；
+  - **删除**：可删除单曲或节点下所有曲目，视图实时更新；
+  - **播放**：发送到列表、添加到列表、新建普通或智能列表。
+- **播放列表**：
+  - **两种视图**：播放列表有方格视图（专辑封面墙）和列表视图（多种分组、排序方式，可折叠），大列表使用虚拟滚动；
+  - **编辑**：曲目可以在播放列表间复制、剪切、粘贴；
+  - **保护**：可对指定的列表进行锁定，防止误改、误删；
+  - **播放队列**：可调整顺序，可清除曲目，可另存为列表。
+- **其它亮点**：
+  - 十套可修改的预置配色；
+  - 八种正在播放布局：经典 / 侧栏 / 沉浸 / 歌词 / 旋转 CD / 星光频谱 / 极简大字 / 山脉频谱；
+  - 平铺式曲目搜索；
+  - 播放视图里显示歌词，底部另有单行歌词栏；内建在线搜索，也可手动指定歌词文件、编辑或删除歌词；
+  - 细腻的切换动效；
+  - 丰富的可设置项；
+  - 中、英、日、韩等多语言界面，可自补充的右键菜单关键词翻译；
+  - 更多邀请你来发现。
 
-- **媒体库**：按专辑 / 艺术家 / 流派 / 文件夹四种方式浏览，列表可展开看曲目，文件夹视图按真实目录结构显示；
-- **搜索**：曲库搜索支持关键词和 foobar2000 查询语法，文件夹视图里命中的目录自动展开，并带“全部展开 / 全部折叠”；
-- **两种视图**：播放列表有方格视图（专辑封面墙）和列表视图（专辑分组，可折叠），大列表使用虚拟滚动；
-- **整轨 + CUE**：自动处理同一张唱片的整轨与分轨、外部 CUE 与内嵌 CUE 重复的问题，实际加入的曲目比应有的少时会提示，标签信息还没读取的曲目也会提示读取方法；
-- **库检查**：媒体库工具栏的按钮会列出库里标签信息还没读取的 CUE 和音频文件，方便你找出有问题的文件。
+完整改动见 [Upgrade Log.txt](Upgrade%20Log.txt)。
 
 ### 截图
 
@@ -68,27 +74,33 @@
 
 It is a modified version of **FPrism WUI** ([henanzheng/FPrism_WUI](https://github.com/henanzheng/FPrism_WUI), Cloud@2210), published with the original author's consent. Author: @yudouxie + AI.
 
-### Highlights
+### Great for looks
+### Great for details
+### Great for large local music collections
 
-- Eight Now Playing layouts: Classic / Sidebar / Immersive / Lyrics / Rotating CD / Starlight spectrum / Minimal large text / Mountain spectrum;
-- Media library browsing by album / artist / genre / folder; lists expand to show tracks; double-click sends to the current playlist and plays, right-click creates an autoplaylist;
-- Automatic filtering of "whole file + CUE" and "single-track files + CUE" duplicates (can be switched off in Settings);
-- Playlist (virtual scrolling, album grouping, grid view), playback queue, global search and track search;
-- Lyrics (floating and desktop lyrics need the ESLyric component) and video playback;
-- Multi-language UI (Chinese, English, Japanese, Korean and more);
-- Detailed playback / interface / spectrum settings.
+- **Library**:
+  - **CUE de-duplication**: duplicates between whole-album files and split tracks, or between external and embedded CUE sheets of the same album, are handled automatically; a warning appears if fewer tracks than expected are added, and tracks whose tags have not been read yet come with a hint on how to read them;
+  - **Library check**: a button in the library toolbar lists the CUE and audio files whose tags have not been read yet, so you can find problem files;
+  - **Browse**: browse by album / artist / genre / folder; lists expand to show tracks; the folder view follows the real directory structure;
+  - **Search**: library search accepts keywords and foobar2000 query syntax; matching folders expand automatically in the folder view, with Expand all / Collapse all;
+  - **Delete**: remove a single track or all tracks under a node; the view updates immediately;
+  - **Play**: send to a playlist, add to a playlist, create a regular or smart playlist.
+- **Playlists**:
+  - **Two views**: the playlist has a grid view (cover wall) and a list view (several grouping and sorting modes, collapsible), with virtual scrolling for big lists;
+  - **Editing**: tracks can be copied, cut and pasted between playlists;
+  - **Protection**: chosen playlists can be locked against accidental edits and deletions;
+  - **Playback queue**: reorder it, remove tracks, or save it as a playlist.
+- **More highlights**:
+  - Ten customisable colour presets;
+  - Eight Now Playing layouts: Classic / Sidebar / Immersive / Lyrics / Rotating CD / Starlight spectrum / Minimal large text / Mountain spectrum;
+  - Flat-list track search;
+  - Lyrics in the Now Playing view, plus a single-line lyric bar at the bottom; built-in online search, and you can also pick a lyric file by hand, or edit or delete lyrics;
+  - Refined transition animations;
+  - Plenty of settings;
+  - Multi-language UI (Chinese, English, Japanese, Korean and more), with right-click menu keyword translations you can add yourself;
+  - More for you to discover.
 
 See [Upgrade Log.txt](Upgrade%20Log.txt) for the full change history.
-
-### Built for large local libraries
-
-If your music lives mostly on a local drive or NAS and there is a lot of it, this theme is a particularly good fit. Besides its looks, its focus is on how the library and the playlist organize and present a large collection:
-
-- **Library**: browse by album / artist / genre / folder; lists expand to show tracks; the folder view follows the real directory structure;
-- **Search**: library search accepts keywords and foobar2000 query syntax; matching folders expand automatically in the folder view, with Expand all / Collapse all;
-- **Two views**: the playlist has a grid view (cover wall) and a list view (album groups, collapsible), with virtual scrolling for big lists;
-- **Whole file + CUE**: duplicates between whole-album files and split tracks, or external and embedded CUE, are handled automatically; a warning appears if fewer tracks than expected are added, and tracks whose tags have not been read yet come with a hint on how to read them;
-- **Library check**: a button in the library toolbar lists the CUE and audio files whose tags have not been read yet, so you can find problem files.
 
 ### Screenshots
 

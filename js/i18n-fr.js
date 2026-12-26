@@ -22,8 +22,6 @@
     '设置': 'Paramètres',
     '关于': 'À propos',
     'Foobar 参数选项': 'Options de foobar2000',
-    '桌面歌词': 'Paroles sur le bureau',
-    '悬浮歌词': 'Paroles flottantes',
     '分面查看': 'Vue par facettes',
     '侧栏自动隐藏': 'Masquer automatiquement la barre latérale',
     '控制栏在底部': 'Barre de contrôle en bas',

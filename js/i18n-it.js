@@ -22,8 +22,6 @@
     '设置': 'Impostazioni',
     '关于': 'Informazioni',
     'Foobar 参数选项': 'Opzioni di foobar2000',
-    '桌面歌词': 'Testi sul desktop',
-    '悬浮歌词': 'Testi flottanti',
     '分面查看': 'Vista a faccette',
     '侧栏自动隐藏': 'Nascondi automaticamente la barra laterale',
     '控制栏在底部': 'Barra di controllo in basso',

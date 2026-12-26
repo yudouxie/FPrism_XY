@@ -22,8 +22,6 @@
     '设置': 'Einstellungen',
     '关于': 'Über',
     'Foobar 参数选项': 'foobar2000-Optionen',
-    '桌面歌词': 'Desktop-Text',
-    '悬浮歌词': 'Schwebender Text',
     '分面查看': 'Facettenansicht',
     '侧栏自动隐藏': 'Seitenleiste automatisch ausblenden',
     '控制栏在底部': 'Steuerleiste unten',

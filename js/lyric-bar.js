@@ -10,7 +10,7 @@
   var HOLD_MS = 400;          // 长句滚动前后各停留
   var FIXED_SPEED = 60;       // 没有句子时长时的滚动速度 px/s
 
-  var bar, view, txt;
+  var bar, view, txt, txt2;
   var enabled = true;
   var dismissed = false;      // 双击隐藏：只对当前曲目有效
   var playing = false;        // 暂停或停止时收起（与频谱一致）
@@ -21,7 +21,7 @@
   var curIdx = -2;
   var seq = 0;
   var retryTimer = null, retryCount = 0;
-  var anim = null;
+  var anims = [];
   var lastGrad = '';
   var invoke = null, onEvent = null;
 
@@ -60,8 +60,8 @@
       stops.push('hsla(' + Math.round(h.start + d * h.span) + ',' + sat + '%,' + light + '%,0.92) ' + Math.round(p * 100) + '%');
     }
     var g = 'linear-gradient(90deg,' + stops.join(',') + ')';
-    if (g !== lastGrad) { lastGrad = g; txt.style.backgroundImage = g; }
-    txt.classList.add('lb-grad');
+    if (g !== lastGrad) { lastGrad = g; txt.style.backgroundImage = g; txt2.style.backgroundImage = g; }
+    txt.classList.add('lb-grad'); txt2.classList.add('lb-grad');
   }
 
   // ---------- 歌词解析 ----------
@@ -108,41 +108,49 @@
 
   // ---------- 显示一句 ----------
   function stopAnim() {
-    if (anim) { try { anim.cancel(); } catch (e) {} anim = null; }
-    txt.style.transform = '';
+    anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+    anims = [];
+    txt.style.transform = ''; txt2.style.transform = '';
   }
 
   function showLine(idx) {
     stopAnim();
     var line = idx >= 0 ? lines[idx] : null;
+    var dual = !!(line && line.text2);       // 同一时间有两行（原文 + 译文）：上下两行显示
     txt.textContent = line ? line.text : '';
-    view.classList.remove('lb-scroll');
+    txt2.textContent = dual ? line.text2 : '';
+    view.classList.toggle('lb-dual', dual);
+    txt.parentNode.classList.remove('lb-scroll'); txt2.parentNode.classList.remove('lb-scroll');
     if (!line) return;
     applyColors();
-    txt.classList.remove('lb-in'); void txt.offsetWidth; txt.classList.add('lb-in');
+    [txt, txt2].forEach(function (el) { el.classList.remove('lb-in'); void el.offsetWidth; el.classList.add('lb-in'); });
     fitLine(idx);
   }
 
-  // 放不下就走马灯：左对齐后向左滚，滚动时长 = 这一句的时长（下一句开始时刚好滚完）
+  // 放不下就走马灯：左对齐后向左滚，滚动时长 = 这一句的时长（下一句开始时刚好滚完）；双语时两行各自判断
   function fitLine(idx) {
     stopAnim();
-    view.classList.remove('lb-scroll');
-    var cs = getComputedStyle(view);
-    var avail = view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    var over = txt.offsetWidth - avail;
+    var line = idx >= 0 ? lines[idx] : null;
+    fitRow(txt, idx);
+    if (line && line.text2) fitRow(txt2, idx);
+  }
+  function fitRow(el, idx) {
+    var row = el.parentNode;
+    row.classList.remove('lb-scroll');
+    var over = el.offsetWidth - row.clientWidth;
     if (over <= 0 || idx < 0) return;
-    view.classList.add('lb-scroll');
+    row.classList.add('lb-scroll');
     var dur;
     if (synced && idx + 1 < lines.length) dur = (lines[idx + 1].time - lines[idx].time) * 1000 - 2 * HOLD_MS;
     else dur = over / FIXED_SPEED * 1000;
     dur = Math.max(1200, dur);
     var total = dur + 2 * HOLD_MS;
-    anim = txt.animate(
+    anims.push(el.animate(
       [{ transform: 'translateX(0)', offset: 0 },
        { transform: 'translateX(0)', offset: HOLD_MS / total },
        { transform: 'translateX(' + (-over) + 'px)', offset: 1 - HOLD_MS / total },
        { transform: 'translateX(' + (-over) + 'px)', offset: 1 }],
-      { duration: total, easing: 'linear', fill: 'forwards' });
+      { duration: total, easing: 'linear', fill: 'forwards' }));
   }
 
   function onTime(t) {
@@ -156,8 +164,20 @@
   // ---------- 读歌词 ----------
   function clearLyrics() {
     lines = []; curIdx = -2; synced = false; rawText = '';
-    stopAnim(); txt.textContent = '';
+    stopAnim(); txt.textContent = ''; txt2.textContent = ''; view.classList.remove('lb-dual');
+    document.body.dataset.lyricBarTall = 'off';
     refreshShow();
+  }
+
+  // 同一时间的两行（原文 + 译文）并成一条：text 是第一行，text2 是第二行（再多的忽略）
+  function mergePairs(arr) {
+    var out = [];
+    arr.forEach(function (l) {
+      var prev = out[out.length - 1];
+      if (prev && prev.time === l.time) { if (!prev.text2) prev.text2 = l.text; }
+      else out.push(l);
+    });
+    return out;
   }
 
   function applyResult(result) {
@@ -165,7 +185,9 @@
     var p = parseText(result.lrcText);
     if (!p.lines.length) return false;
     rawText = String(result.lrcText);
-    lines = p.lines; synced = p.synced && result.synced !== false;
+    synced = p.synced && result.synced !== false;
+    lines = synced ? mergePairs(p.lines) : p.lines;
+    document.body.dataset.lyricBarTall = lines.some(function (l) { return l.text2; }) ? 'on' : 'off';      // 这首有双语就整首用高栏
     trackLength = result.trackLength || trackLength || 0;
     curIdx = -2;
     refreshShow();
@@ -188,6 +210,7 @@
     retryCount = 0;
     dismissed = false;
     clearLyrics();
+    if (!enabled) return;      // 歌词栏关着就不读也不搜；打开时再补载这首
     var Loader = window.FPLyricsLoader;
     if (!invoke || !Loader) return;
     try {
@@ -207,7 +230,7 @@
     var mySeq = seq;
     retryTimer = setTimeout(async function () {
       retryTimer = null;
-      if (mySeq !== seq || lines.length) return;
+      if (mySeq !== seq || lines.length || !enabled) return;
       var Loader = window.FPLyricsLoader, found = false;
       try {
         var r = await Loader.reloadLocal(invoke);
@@ -237,11 +260,11 @@
       var s = String(st || '').toLowerCase();
       if (s) { playing = s === 'playing'; refreshShow(); }
       if (s === 'stopped') { seq++; clearLyrics(); return; }
-      if (anim) { if (s === 'paused') anim.pause(); else if (s === 'playing') anim.play(); }
+      anims.forEach(function (a) { if (s === 'paused') a.pause(); else if (s === 'playing') a.play(); });
     });
     if (typeof ResizeObserver === 'function') new ResizeObserver(function () { if (lines.length && curIdx >= 0) fitLine(curIdx); }).observe(view);
     window.addEventListener('fp-lyrics-changed', function () { load(); });
-    bar.addEventListener('dblclick', function () { dismissed = true; refreshShow(); });
+    bar.addEventListener('dblclick', function () { dismissed = true; refreshShow(); if (window.toast) window.toast('歌词栏已临时关闭', 'info'); });
     var chk = document.getElementById('chkLyricBar');
     if (chk) {
       chk.checked = enabled;
@@ -249,6 +272,7 @@
         enabled = chk.checked;
         try { localStorage.setItem(KEY, enabled ? 'true' : 'false'); } catch (e) { }
         refreshShow();
+        if (enabled && !lines.length) load();
       });
     }
     // 换主题或换曲（封面取色随之变化）时，根节点的主题属性或样式变量会变，此时重新取色；平时不动
@@ -269,6 +293,7 @@
     if (!bar) return;
     view = bar.querySelector('.lb-view');
     txt = bar.querySelector('.lb-text');
+    txt2 = bar.querySelector('.lb-text2');
     try { enabled = localStorage.getItem(KEY) !== 'false'; } catch (e) { enabled = true; }
     document.body.dataset.lyricBar = 'off';
     var tries = 0;
@@ -279,7 +304,19 @@
     })();
   }
 
-  window.FPLyricBar = { rawText: function () { return rawText; }, isEnabled: function () { return enabled; } };
+  window.FPLyricBar = {
+    rawText: function () { return rawText; },
+    isEnabled: function () { return enabled; },
+    toggle: function () {      // 侧栏按钮用：开/关单行歌词栏，与设置里的复选框同步；双击临时关掉的，点一下先拉起来
+      if (enabled && dismissed) { dismissed = false; refreshShow(); return true; }
+      enabled = !enabled;
+      try { localStorage.setItem(KEY, enabled ? 'true' : 'false'); } catch (e) { }
+      var c = document.getElementById('chkLyricBar'); if (c) c.checked = enabled;
+      refreshShow();
+      if (enabled && !lines.length) load();
+      return enabled;
+    }
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

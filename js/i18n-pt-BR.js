@@ -22,8 +22,6 @@
     '设置': 'Configurações',
     '关于': 'Sobre',
     'Foobar 参数选项': 'Opções do foobar2000',
-    '桌面歌词': 'Letras na área de trabalho',
-    '悬浮歌词': 'Letras flutuantes',
     '分面查看': 'Visualização por facetas',
     '侧栏自动隐藏': 'Ocultar automaticamente a barra lateral',
     '控制栏在底部': 'Barra de controle na parte inferior',

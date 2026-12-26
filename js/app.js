@@ -1292,11 +1292,6 @@
       if (vChk) vChk.checked = this.enableVideo;
       this._toggleVideoNav(this.enableVideo);
       var snapChk = $('#chkWinSnap'); if (snapChk) snapChk.checked = localStorage.getItem('fb2k_win_snap') !== 'false';
-      this.enableLyricFloat = localStorage.getItem('fb2k_enable_lyric_float') !== 'false';
-      this.enableLyricFull = localStorage.getItem('fb2k_enable_lyric_full') !== 'false';
-      var lfChk = $('#chkEnableLyricFloat'); if (lfChk) lfChk.checked = this.enableLyricFloat;
-      var lgChk = $('#chkEnableLyricFull'); if (lgChk) lgChk.checked = this.enableLyricFull;
-      this._toggleLyricNav();
 
       this.bindTopbar();
       this.bindNav();
@@ -1962,16 +1957,6 @@
         localStorage.setItem('fb2k_enable_video', this.enableVideo);
         this._toggleVideoNav(this.enableVideo);
       });
-      $('#chkEnableLyricFloat')?.addEventListener('change', e => {
-        this.enableLyricFloat = e.target.checked;
-        localStorage.setItem('fb2k_enable_lyric_float', this.enableLyricFloat);
-        this._toggleLyricNav();
-      });
-      $('#chkEnableLyricFull')?.addEventListener('change', e => {
-        this.enableLyricFull = e.target.checked;
-        localStorage.setItem('fb2k_enable_lyric_full', this.enableLyricFull);
-        this._toggleLyricNav();
-      });
       $('#chkShowSpectrum')?.addEventListener('change', e => {
         setTimeout(() => this._syncSpectrumColorGate(), 0);
         this.showSpectrum = e.target.checked;
@@ -2539,23 +2524,10 @@
       $('#btnSettings')?.addEventListener('click', () => {
         invoke('misc.showPreferences').catch(() => {});
       });
-      document.getElementById('btnLyricFull')?.addEventListener('click', async function() {
-        var cmd = await resolveMenuCommand(
-          [[/desktop\s*lyric/i, /\bshow\b/i], [/桌面歌词/, /显示/]],
-          { guid: '{1A5BC53A-18CF-CADA-29DA-A4C5387E16C9}', subGuid: '{3E0D4E4E-A254-1D61-ADB8-E62F212A0A89}' });
-        if (!cmd || !cmd.guid) return;
-        var params = { guid: cmd.guid };
-        if (cmd.subGuid) params.subGuid = cmd.subGuid;
-        invoke('discovery.executeMainMenuCommand', params).catch(function() {});
-      });
-      document.getElementById('btnLyricFloat')?.addEventListener('click', async function() {
-        var cmd = await resolveMenuCommand(
-          [[/floating\s*lyric/i, /\bshow\b/i], [/悬浮歌词/, /显示/]],
-          { guid: '{850E9EA0-610A-43E3-100E-41C2CC77888E}', subGuid: '{6EEE66A8-BDAB-BD8F-204C-4265B231C93E}' });
-        if (!cmd || !cmd.guid) return;
-        var params = { guid: cmd.guid };
-        if (cmd.subGuid) params.subGuid = cmd.subGuid;
-        invoke('discovery.executeMainMenuCommand', params).catch(function() {});
+      document.getElementById('btnLyricBar')?.addEventListener('click', function() {
+        if (!window.FPLyricBar || !window.FPLyricBar.toggle) return;
+        var on = window.FPLyricBar.toggle();
+        if (window.toast) window.toast(on ? '歌词栏已开启' : '歌词栏已关闭', 'info');
       });
       document.getElementById('btnFacetView')?.addEventListener('click', async function() {
         var cmd = await resolveMenuCommand(
@@ -3906,7 +3878,7 @@
         'fb2k_blend', 'fb2k_blend_color', 'fb2k_blend_hex', 'fb2k_blend_opacity', 'fb2k_blend_auto',
         'fb2k_grain', 'fb2k_grain_str', 'fb2k_theme_profiles', 'fb2k_win_opacity', 'fb2k_win_acrylic', 'fb2k_compact_only', 'fb2k_sidebar_autohide',
         'fb2k_lib_native_menu', 'fb2k_cue_filter', 'fb2k_recent_lib_queries', 'fb2k_pl_level_badge', 'fb2k_codec_icon',
-        'fb2k_iso_gen_xml', 'fb2k_enable_video', 'fb2k_enable_lyric_float', 'fb2k_enable_lyric_full', 'fb2k_use_tray',
+        'fb2k_iso_gen_xml', 'fb2k_enable_video', 'fb2k_use_tray',
         'fb2k_pl_view_mode', 'fb2k_pl_sort', 'fb2k_pl_grid_sort', 'fb2k_pl_grid_size',
         'fb2k_pl_columns', 'fb2k_pl_col_widths_g', 'fb2k_pl_col_aligns',
         'fb2k_bio_proxy', 'bio_layout_mode', 'bio_image_ratio', 'bio_swapped', 'bio_feather_edge',
@@ -4085,11 +4057,6 @@
       if (wc) wc.classList.toggle('classic-std', this.showClassicButtons);
       var cb = $('#tb-win-controls-cb');
       if (cb) cb.classList.toggle('classic-std', this.showClassicButtons);
-    },
-    _toggleLyricNav() {
-      var f = $('#btnLyricFloat'), g = $('#btnLyricFull');
-      if (f) f.style.display = this.enableLyricFloat === false ? 'none' : '';
-      if (g) g.style.display = this.enableLyricFull === false ? 'none' : '';
     },
     _toggleVideoNav(show) {
       var btn = document.querySelector('.nav-item[data-view="video"]');
@@ -6040,6 +6007,10 @@
     },
     _activateView(id) {
       this._currentView = id;
+      if (id !== 'library' && this._libMarkOn) {      // 离开媒体库：“定位”带出来的正在播放标记一并清掉
+        this._libMarkOn = false;
+        document.querySelectorAll('#libraryContainer .playing').forEach(el => el.classList.remove('playing'));
+      }
       if (['nowplaying', 'library', 'playlist', 'queue', 'search', 'intro', 'about', 'settings'].indexOf(id) >= 0) {
         try { localStorage.setItem('fb2k_last_view', id); } catch (e) {}
         try {
@@ -11731,6 +11702,7 @@
     },
     _locateInLibrary: async function() {
       var self = this;
+      this._libMarkOn = true;        // 点过“定位”：库里开始标出正在播放项（跟着换歌），切到别的页面再清掉
       var tab0 = document.querySelector('.tab-btn.active'), tabName = tab0 ? tab0.dataset.tab : 'folder';
       var out = this._curTrackFilteredBy(tabName);
       if (out.search || out.filter) {
@@ -14017,6 +13989,11 @@
     _highlightPlayingInLib(tab) {
       const ct = $('#libraryContainer');
       if (!ct || !this.curTrack) return false;
+      // 没点过“定位”、也没开“自动跟随播放”时，库里不主动标出正在播放的那一项
+      if (!this._libMarkOn && !this._followOn()) {
+        ct.querySelectorAll('.lib-list-item.playing, .lib-tree-item.playing').forEach(el => el.classList.remove('playing'));
+        return false;
+      }
       const tr = this.curTrack;
       ct.querySelectorAll('.lib-list-item.playing, .lib-tree-item.playing').forEach(el => el.classList.remove('playing'));
       clearInterval(this._libFollowTimer);

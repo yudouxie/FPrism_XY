@@ -1,14 +1,32 @@
 Upgrade Log:
 
+FPrism_XY v1.91 (2026-12-26)
+优化媒体库：不再主动标出正在播放的曲目，点“定位”后才标出，并跟随换歌，离开媒体库后清除（开启“自动跟随播放”时仍自动标出）；
+优化歌词栏：关闭时不再读取、搜索歌词，打开时补载当前曲目；两侧留白与控制栏对齐；
+优化歌词编辑框：点框外不再关闭，可一边播放一边编辑；编辑期间如果换了歌，保存会被拒绝，以免存到另一首；
+增加歌词栏的双语显示：同一时间的两行歌词上下两行显示，译文字号较小，这首歌有双语时整首的歌词栏加高；
+增加歌词编辑框的编辑工具：平移选中行（±0.1 秒、±0.5 秒）、边播放边打轴（F2，或在歌词行上右击）、续播（F3，从选中行的时间点开始播放）、清除时间戳、整理格式，均可用 Ctrl+Z 撤销，同一时间戳的相邻两行（双语歌词）会一起处理；
+移除 ESLyric 相关的悬浮歌词、桌面歌词按钮、设置与代码，原 CC 图标改为开关歌词栏。
+
+FPrism_XY v1.91 (2026-12-26)
+
+Optimised the library: the playing item is no longer marked automatically; it is marked after you click Locate, follows track changes, and is cleared when you leave the library (still marked automatically when "follow playing" is on).
+Optimised the lyric bar: when it is turned off it no longer loads or searches for lyrics, and it loads the current track's lyrics when turned on; its side margins now line up with the control bar.
+Optimised the lyric editor: clicking outside it no longer closes it, so you can edit while playing; if the track changes during editing, saving is refused so the lyrics are not saved to a different track.
+Added bilingual display to the lyric bar: two lines with the same timestamp are shown stacked, with a smaller translation, and the bar is taller for the whole track when it has bilingual lyrics.
+Added editing tools to the lyric editor: shift selected lines (±0.1 s, ±0.5 s), stamp timestamps while playing (F2, or right-click a lyric line), play on from the selected line (F3), remove timestamps, and tidy up formatting; all can be undone with Ctrl+Z, and adjacent lines sharing a timestamp (bilingual lyrics) are handled together.
+Removed the ESLyric-related floating lyrics and desktop lyrics buttons, settings and code; the former CC icon now toggles the lyric bar.
+
+
 FPrism_XY v1.90 (2026-12-25)
-增加单行歌词栏：在播放控制栏上方显示当前一行歌词（设置里可关闭）；
-增加歌词右键菜单及对应功能：响应区域为正在播放视图的歌词区，单行歌词栏及播放按钮（仅在设置打开单行歌词栏时）；
+增加歌词栏：在播放控制栏上方显示当前一行歌词（设置里可关闭）；
+增加歌词右键菜单及对应功能：响应区域为正在播放视图的歌词区，歌词栏及播放按钮（仅在设置打开歌词栏时）；
 歌词右键菜单项为：重新搜索、编辑歌词、选择歌词文件（临时载入或保存）、删除歌词并不再自动下载这首；
 “不再自动下载”的曲目记在配置文件夹 lyrics 里的 _nolyric.txt；
 增加歌词保存位置的“曲目所在目录”选项（音频旁与音频同名的 .lrc），手工编辑的歌词同样按这个位置保存；
 增加设置页“歌词”里的读取顺序说明；
 优化标题栏曲目信息：切歌时淡出再淡入；
-单行歌词栏另有快捷临时隐藏方式有待用户自行发现。
+歌词栏另有快捷临时隐藏方式有待用户自行发现。
 
 FPrism_XY v1.82 (2026-12-21)
 修复在媒体库里删除磁盘文件后，库视图不自动刷新的问题：foobar2000 确认删除、库移除条目后，视图自动刷新，并保持已展开的文件夹和滚动位置；有搜索结果时也同步刷新；
@@ -212,14 +230,14 @@ FPrism_XY v1.23 (2026-12-08)
 
 FPrism_XY v1.90 (2026-12-25)
 
-Added a single-line lyric bar above the playback control bar that shows the current lyric line (can be turned off in Settings).
-Added a lyrics right-click menu and its functions: it responds in the lyrics area of the Now Playing view, and on the single-line lyric bar and the play button (the last two only when the single-line lyric bar is turned on in Settings).
+Added a lyric bar above the playback control bar that shows the current lyric line (can be turned off in Settings).
+Added a lyrics right-click menu and its functions: it responds in the lyrics area of the Now Playing view, and on the lyric bar and the play button (the last two only when the lyric bar is turned on in Settings).
 The lyrics right-click menu items are: search again, edit lyrics, choose a lyric file (load temporarily or save), and delete lyrics and stop auto-download for this track.
 Tracks set to stop auto-download are recorded in _nolyric.txt in the lyrics folder of the configuration folder.
 Added a "track folder" option for the lyric save location (a same-name .lrc next to the audio); lyrics edited by hand are saved to the same location.
 Added a note on the lyric lookup order in the lyrics section of Settings.
 Optimised the track info in the title bar: it now fades out and in when the track changes.
-The single-line lyric bar also has a quick way to hide it temporarily, which is left for users to discover.
+The lyric bar also has a quick way to hide it temporarily, which is left for users to discover.
 
 FPrism_XY v1.82 (2026-12-21)
 

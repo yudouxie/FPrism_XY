@@ -30,7 +30,7 @@
   - 十套可修改的预置配色；
   - 八种正在播放布局：经典 / 侧栏 / 沉浸 / 歌词 / 旋转 CD / 星光频谱 / 极简大字 / 山脉频谱；
   - 平铺式曲目搜索；
-  - 播放视图里显示歌词，底部另有单行歌词栏；内建在线搜索，也可手动指定歌词文件、编辑或删除歌词；
+  - 播放视图里显示歌词，底部另有歌词栏；内建在线搜索，也可手动指定歌词文件、编辑或删除歌词；
   - 细腻的切换动效；
   - 丰富的可设置项；
   - 中、英、日、韩等多语言界面，可自补充的右键菜单关键词翻译；
@@ -94,7 +94,7 @@ It is a modified version of **FPrism WUI** ([henanzheng/FPrism_WUI](https://gith
   - Ten customisable colour presets;
   - Eight Now Playing layouts: Classic / Sidebar / Immersive / Lyrics / Rotating CD / Starlight spectrum / Minimal large text / Mountain spectrum;
   - Flat-list track search;
-  - Lyrics in the Now Playing view, plus a single-line lyric bar at the bottom; built-in online search, and you can also pick a lyric file by hand, or edit or delete lyrics;
+  - Lyrics in the Now Playing view, plus a lyric bar at the bottom; built-in online search, and you can also pick a lyric file by hand, or edit or delete lyrics;
   - Refined transition animations;
   - Plenty of settings;
   - Multi-language UI (Chinese, English, Japanese, Korean and more), with right-click menu keyword translations you can add yourself;

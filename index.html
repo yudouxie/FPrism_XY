@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="css/layouts/layout-sidebar.css?v=19">
 <link rel="stylesheet" href="css/layouts/layout-immersive.css?v=20">
 <link rel="stylesheet" href="css/layouts/layout-lyrics.css?v=39">
-<link rel="stylesheet" href="css/lyric-bar.css?v=10">
+<link rel="stylesheet" href="css/lyric-bar.css?v=21">
 <link rel="stylesheet" href="css/layouts/layout-5.css?v=58">
 
 <link rel="stylesheet" href="css/layouts/layout-spectrum.css?v=5">
@@ -98,7 +98,7 @@
     </div>
   </header>
 
-  <div id="lyric-bar" aria-hidden="true"><div class="lb-view"><span class="lb-text"></span></div></div>
+  <div id="lyric-bar" aria-hidden="true"><div class="lb-view"><div class="lb-row"><span class="lb-text"></span></div><div class="lb-row lb-row2"><span class="lb-text lb-text2"></span></div></div></div>
 
   <div id="app-body">
 
@@ -128,11 +128,8 @@
         <button class="nav-item" id="btnFacetView">
           <span class="icon"><span class="svg-icon" data-icon="filter"></span></span><span class="label" data-i18n="分面查看">分面查看</span>
         </button>
-        <button class="nav-item" id="btnLyricFloat">
-          <span class="icon"><span class="svg-icon" data-icon="cc"></span></span><span class="label" data-i18n="悬浮歌词">悬浮歌词</span>
-        </button>
-        <button class="nav-item" id="btnLyricFull">
-          <span class="icon"><span class="svg-icon" data-icon="lyric"></span></span><span class="label" data-i18n="桌面歌词">桌面歌词</span>
+        <button class="nav-item" id="btnLyricBar">
+          <span class="icon"><span class="svg-icon" data-icon="cc"></span></span><span class="label" data-i18n="歌词栏">歌词栏</span>
         </button>
         <button class="nav-item" id="btnSidebarToggle" data-tip="显隐边栏" data-i18n-tip="显隐边栏">
           <span class="icon"><span class="svg-icon"><svg viewBox="0 0 24 24" width="100%" height="100%" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 10l-2 2l2 2"/></svg></span></span><span class="label" data-i18n="显隐边栏">显隐边栏</span>
@@ -565,7 +562,7 @@
           <div class="about-group">
             <h3 data-i18n="主题信息">主题信息</h3>
             <div id="themeInfo"><div class="sysinfo-about">
-              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.90]</span></p>
+              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.91]</span></p>
               <p class="sysinfo-copy">@yudouxie + AI</p>
               <p class="sysinfo-links">foo_ui_webview2 2.3.0 or above</p>
             </div></div>
@@ -579,7 +576,7 @@
             <li><span class="ab-icon svg-icon" data-icon="playlist"></span><span class="ab-text"><span>播放列表（虚拟滚动 + 专辑分组 + 网格视图）</span> <span data-i18n="（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）">（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）</span></span></li>
             <li><span class="ab-icon svg-icon" data-icon="queue"></span><span class="ab-text">播放队列管理</span></li>
             <li><span class="ab-icon svg-icon" data-icon="search"></span><span class="ab-text">全局搜索</span></li>
-            <li><span class="ab-icon svg-icon" data-icon="lyric"></span><span class="ab-text"><span data-i18n="歌词显示（播放视图歌词已内置；悬浮歌词、桌面歌词需另装 ESLyric 组件）">歌词显示（播放视图歌词已内置；悬浮歌词、桌面歌词需另装 ESLyric 组件）</span></span></li>
+            <li><span class="ab-icon svg-icon" data-icon="lyric"></span><span class="ab-text"><span data-i18n="歌词显示（播放视图歌词已内置，另有歌词栏）">歌词显示（播放视图歌词已内置，另有歌词栏）</span></span></li>
             <li><span class="ab-icon svg-icon" data-icon="video"></span><span class="ab-text">视频播放（独立播放列表、控制条）</span></li>
             <li><span class="ab-icon svg-icon" data-icon="gear"></span><span class="ab-text">详细设置（播放/界面/频谱）</span></li>
           </ul>
@@ -664,8 +661,6 @@
           <label><input type="checkbox" id="chkUseTray"> 使用系统托盘</label>
           <label><input type="checkbox" id="chkWinSnap" checked> 靠近屏幕边缘时窗口自动吸附</label>
           <label><input type="checkbox" id="chkEnableVideo" checked> 使用视频播放功能</label>
-          <label><input type="checkbox" id="chkEnableLyricFloat" checked> 使用悬浮歌词</label>
-          <label><input type="checkbox" id="chkEnableLyricFull" checked> 使用桌面歌词</label>
         </div>
         <div class="settings-group">
           <h3 data-i18n="配色与背景">配色与背景</h3>
@@ -874,7 +869,7 @@
         </div>
         <div class="settings-group">
           <h3 data-i18n="歌词">歌词</h3>
-          <label><input type="checkbox" id="chkLyricBar" checked> <span data-i18n="单行歌词栏">单行歌词栏</span></label>
+          <label><input type="checkbox" id="chkLyricBar" checked> <span data-i18n="歌词栏">歌词栏</span></label>
           <label>歌词保存位置:
             <select id="selLyricSave">
               <option value="folder">配置文件夹中的 lyrics 文件夹（默认）</option>
@@ -882,9 +877,8 @@
               <option value="embedded">内嵌到音频标签</option>
             </select>
           </label>
-          <div class="settings-hint" data-i18n="此处只管主题自带的歌词下载。若使用 ESLyric 组件，另有设置，两者互相独立。">此处只管主题自带的歌词下载。若使用 ESLyric 组件，另有设置，两者互相独立。</div>
           <div class="settings-hint" data-i18n="读取顺序：① 曲目所在目录里的同名歌词文件 → ② 配置文件夹 lyrics 里的歌词 → ③ 音频内嵌的歌词 → ④ 在线下载。带时间轴的歌词优先于纯文本。">读取顺序：① 曲目所在目录里的同名歌词文件 → ② 配置文件夹 lyrics 里的歌词 → ③ 音频内嵌的歌词 → ④ 在线下载。带时间轴的歌词优先于纯文本。</div>
-          <div class="settings-hint" data-i18n="右击歌词视图（开着单行歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。">右击歌词视图（开着单行歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。</div>
+          <div class="settings-hint" data-i18n="右击歌词视图（开着歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。">右击歌词视图（开着歌词栏时，也可右击歌词栏或播放键）：歌词菜单（重新搜索、编辑、选择歌词文件、删除并不再自动下载）。“不再自动下载”的曲目记在 lyrics 文件夹的 _nolyric.txt 里，删掉对应行即可恢复。</div>
         </div>
         <div class="settings-group">
           <h3 data-i18n="播放列表与媒体库">播放列表与媒体库</h3>
@@ -960,7 +954,7 @@
 <script src="js/ui-scale.js?v=7"></script>
 <script src="js/icons.js?v=11"></script>
 
-<script src="js/i18n.js?v=183"></script>
+<script src="js/i18n.js?v=195"></script>
 <script src="js/i18n-ru.js?v=11"></script>
 <script src="js/i18n-de.js?v=10"></script>
 <script src="js/i18n-fr.js?v=9"></script>
@@ -973,7 +967,7 @@
 
 <script src="js/win-snap.js?v=1"></script>
 <script src="js/menu-i18n.js?v=8"></script>
-<script src="js/app.js?v=747"></script>
+<script src="js/app.js?v=750"></script>
 
 
 <script src="js/auto-lyrics.js?v=53"></script>
@@ -981,8 +975,9 @@
 <script src="js/karaoke.js?v=4"></script>
 
 <script src="js/lyrics-loader.js?v=31"></script>
-<script src="js/lyric-bar.js?v=12"></script>
-<script src="js/lyric-edit.js?v=11"></script>
+<script src="js/lyric-bar.js?v=19"></script>
+<script src="js/lyric-tools.js?v=3"></script>
+<script src="js/lyric-edit.js?v=22"></script>
 
 
 

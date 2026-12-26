@@ -22,8 +22,6 @@
     '设置': 'Ustawienia',
     '关于': 'Informacje',
     'Foobar 参数选项': 'Opcje foobar2000',
-    '桌面歌词': 'Tekst utworu na pulpicie',
-    '悬浮歌词': 'Pływający tekst utworu',
     '分面查看': 'Widok fasetowy',
     '侧栏自动隐藏': 'Automatycznie ukrywaj pasek boczny',
     '控制栏在底部': 'Pasek sterowania na dole',

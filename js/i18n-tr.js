@@ -22,8 +22,6 @@
     '设置': 'Ayarlar',
     '关于': 'Hakkında',
     'Foobar 参数选项': 'foobar2000 Tercihleri',
-    '桌面歌词': 'Masaüstü şarkı sözleri',
-    '悬浮歌词': 'Yüzen şarkı sözleri',
     '分面查看': 'Facets',
     '侧栏自动隐藏': 'Kenar çubuğunu otomatik gizle',
     '控制栏在底部': 'Kontrol çubuğu altta',

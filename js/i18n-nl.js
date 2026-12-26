@@ -22,8 +22,6 @@
     '设置': 'Instellingen',
     '关于': 'Over',
     'Foobar 参数选项': 'Opties van foobar2000',
-    '桌面歌词': 'Songtekst op bureaublad',
-    '悬浮歌词': 'Zwevende songtekst',
     '分面查看': 'Facetweergave',
     '侧栏自动隐藏': 'Zijbalk automatisch verbergen',
     '控制栏在底部': 'Bedieningsbalk onderaan',

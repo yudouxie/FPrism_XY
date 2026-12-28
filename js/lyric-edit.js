@@ -304,13 +304,19 @@
     if (menuClose) { menuClose(); menuClose = null; }
     if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
     menuEl = null;
+    // 兜底：把残留的同类菜单一并清掉（读歌词状态是异步的，连续触发两次时，先到的那份会失去引用）
+    var stray = document.querySelectorAll('.fp-lyric-menu');
+    for (var i = 0; i < stray.length; i++) if (stray[i].parentNode) stray[i].parentNode.removeChild(stray[i]);
   }
 
+  var menuTok = 0;
   async function showMenu(x, y) {
     closeMenu();
+    var tok = ++menuTok;
     var invoke = getInvoke(), Loader = window.FPLyricsLoader;
     if (!invoke || !Loader || !Loader.getLyricState) return;
     var st = await Loader.getLyricState(invoke);
+    if (tok !== menuTok) return;   // 等待期间又触发了新的菜单：这一份作废
     if (!st) { toast('没有正在播放的曲目', 'warn'); return; }
     var shown = !!(window.FPLyricBar && window.FPLyricBar.rawText && String(window.FPLyricBar.rawText() || '').trim());
     var items = [

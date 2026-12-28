@@ -19,7 +19,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=277">
+<link rel="stylesheet" href="css/style.css?v=279">
 
 
 <link rel="stylesheet" href="css/layouts/layout-classic.css?v=35">
@@ -365,7 +365,7 @@
         <button id="btnAddFolder" class="tool-btn" data-tip="添加文件夹"><span class="svg-icon" data-icon="folder-open"></span><span class="btn-label">添加文件夹</span></button>
         <button id="btnClearPlaylist" class="tool-btn" data-tip="清空列表"><span class="svg-icon" data-icon="delete"></span><span class="btn-label">清空</span></button>
         <div class="pl-search-wrap">
-          <input type="text" id="plSearch" class="pl-search" placeholder="列表搜索..." autocomplete="off">
+          <input type="text" id="plSearch" class="pl-search" placeholder="表内搜索..." autocomplete="off">
           <span id="plSearchClear" class="pl-search-clear" title="清空搜索">×</span>
         </div>
         <button id="btnPlSearchToggle" class="tool-btn pl-search-toggle" data-tip="搜索列表"><span class="svg-icon" data-icon="search"></span></button>
@@ -562,7 +562,7 @@
           <div class="about-group">
             <h3 data-i18n="主题信息">主题信息</h3>
             <div id="themeInfo"><div class="sysinfo-about">
-              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.91]</span></p>
+              <p class="sysinfo-ver">FPrism XY<span class="sysinfo-arch">[v1.92]</span></p>
               <p class="sysinfo-copy">@yudouxie + AI</p>
               <p class="sysinfo-links">foo_ui_webview2 2.3.0 or above</p>
             </div></div>
@@ -572,11 +572,11 @@
           <h3>功能简介</h3>
           <ul class="about-list about-features">
             <li><span class="ab-icon svg-icon" data-icon="play"></span><span class="ab-text"><span data-i18n="Foobar2000 正在播放（经典/侧栏/沉浸/歌词/旋转CD/星光频谱/极简大字/山脉频谱 八种布局）">Foobar2000 正在播放（经典/侧栏/沉浸/歌词/旋转CD/星光频谱/极简大字/山脉频谱 八种布局）</span> <span data-i18n="（点击标题栏软件名进入）">（点击标题栏软件名进入）</span></span></li>          
-            <li><span class="ab-icon svg-icon" data-icon="lib"></span><span class="ab-text"><span data-i18n="媒体库浏览（专辑/艺术家/流派/文件夹）">媒体库浏览（专辑/艺术家/流派/文件夹）</span> <span data-i18n="（双击发送到当前播放列表并播放，右键可创建智能列表）">（双击发送到当前播放列表并播放，右键可创建智能列表）</span></span></li>
-            <li><span class="ab-icon svg-icon" data-icon="playlist"></span><span class="ab-text"><span>播放列表（虚拟滚动 + 专辑分组 + 网格视图）</span> <span data-i18n="（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）">（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）</span></span></li>
+            <li><span class="ab-icon svg-icon" data-icon="lib"></span><span class="ab-text"><span data-i18n="媒体库浏览（专辑/艺术家/流派/文件夹）、搜索、删除，发送、添加、新建到列表">媒体库浏览（专辑/艺术家/流派/文件夹）、搜索、删除，发送、添加、新建到列表</span></span></li>
+            <li><span class="ab-icon svg-icon" data-icon="playlist"></span><span class="ab-text"><span data-i18n="播放列表（虚拟滚动 / 专辑分组 / 网格视图 / 列表锁定）">播放列表（虚拟滚动 / 专辑分组 / 网格视图 / 列表锁定）</span> <span data-i18n="（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）">（请将 foobar2000 外壳集成设为“发送新文件到‘默认播放列表’”，以使用主题的列表锁定保护功能）</span></span></li>
             <li><span class="ab-icon svg-icon" data-icon="queue"></span><span class="ab-text">播放队列管理</span></li>
             <li><span class="ab-icon svg-icon" data-icon="search"></span><span class="ab-text">全局搜索</span></li>
-            <li><span class="ab-icon svg-icon" data-icon="lyric"></span><span class="ab-text"><span data-i18n="歌词显示（播放视图歌词已内置，另有歌词栏）">歌词显示（播放视图歌词已内置，另有歌词栏）</span></span></li>
+            <li><span class="ab-icon svg-icon" data-icon="lyric"></span><span class="ab-text"><span data-i18n="歌词显示（歌词视图/歌词栏） （在线搜索/手动指定/编辑/删除）">歌词显示（歌词视图/歌词栏） （在线搜索/手动指定/编辑/删除）</span></span></li>
             <li><span class="ab-icon svg-icon" data-icon="video"></span><span class="ab-text">视频播放（独立播放列表、控制条）</span></li>
             <li><span class="ab-icon svg-icon" data-icon="gear"></span><span class="ab-text">详细设置（播放/界面/频谱）</span></li>
           </ul>
@@ -836,6 +836,7 @@
           <label><input type="checkbox" id="chkSidebarAutoHide"> 侧边栏自动隐藏</label>
           <label><input type="checkbox" id="chkNpToolsAutoHide"> 播放页小工具自动隐藏（鼠标悬停显示）</label>
           <label><input type="checkbox" id="chkHideScrollbar"> 隐藏滚动条（仍可用滚轮/触控滚动）</label>
+          <label><input type="checkbox" id="chkNoTips"> 不使用悬停提示（鼠标停在按钮等处不显示说明文字）</label>
         </div>
         <div class="settings-group">
           <h3 data-i18n="界面缩放">界面缩放</h3>
@@ -954,7 +955,7 @@
 <script src="js/ui-scale.js?v=7"></script>
 <script src="js/icons.js?v=11"></script>
 
-<script src="js/i18n.js?v=195"></script>
+<script src="js/i18n.js?v=202"></script>
 <script src="js/i18n-ru.js?v=11"></script>
 <script src="js/i18n-de.js?v=10"></script>
 <script src="js/i18n-fr.js?v=9"></script>
@@ -967,7 +968,7 @@
 
 <script src="js/win-snap.js?v=1"></script>
 <script src="js/menu-i18n.js?v=8"></script>
-<script src="js/app.js?v=750"></script>
+<script src="js/app.js?v=764"></script>
 
 
 <script src="js/auto-lyrics.js?v=53"></script>
@@ -977,7 +978,7 @@
 <script src="js/lyrics-loader.js?v=31"></script>
 <script src="js/lyric-bar.js?v=19"></script>
 <script src="js/lyric-tools.js?v=3"></script>
-<script src="js/lyric-edit.js?v=22"></script>
+<script src="js/lyric-edit.js?v=23"></script>
 
 
 

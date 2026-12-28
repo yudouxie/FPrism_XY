@@ -1663,7 +1663,18 @@
 
       $('#btnNewPlaylist')?.addEventListener('click', async () => {
         const name = await fpPrompt(T('新播放列表名称:'));
-        if (name) { await invoke('playlist.create', { name }); this.refreshPlList(); toast('已创建', 'success'); }
+        if (name) {
+          var cr = await invoke('playlist.create', { name });
+          await this.refreshPlList();
+          // 焦点转到新列表（与下拉框手动切换走同一条路：清搜索/排序、设为活动列表、重画）
+          var nidx = cr && (cr.index != null ? cr.index : cr.playlist);
+          var psel = $('#playlistSelect');
+          if (nidx != null && psel && [...psel.options].some(function(o) { return o.value === String(nidx); })) {
+            psel.value = String(nidx);
+            if (psel.onchange) psel.onchange();
+          }
+          toast('已创建', 'success');
+        }
       });
       $('#btnDeletePlaylist')?.addEventListener('click', async () => {
         try {
@@ -2348,6 +2359,30 @@
           document.documentElement.classList.toggle('hide-scrollbar', e.target.checked);
         });
       }
+      // 不使用悬停提示：关闭自定义提示（data-tip），并把原生 title 提示摘掉（鼠标移过时摘，关掉开关时还原）
+      var _nt = $('#chkNoTips');
+      var _ntOn = localStorage.getItem('fb2k_no_tips') === 'true';
+      document.body.classList.toggle('no-tips', _ntOn);
+      if (_nt) {
+        _nt.checked = _ntOn;
+        _nt.addEventListener('change', e => {
+          localStorage.setItem('fb2k_no_tips', e.target.checked ? 'true' : 'false');
+          document.body.classList.toggle('no-tips', e.target.checked);
+          if (e.target.checked) {
+            var _q = document.querySelector('.quick-tip.show'); if (_q) _q.classList.remove('show');
+          } else {
+            document.querySelectorAll('[data-title-off]').forEach(function(x) { x.title = x.getAttribute('data-title-off'); x.removeAttribute('data-title-off'); });
+          }
+        });
+      }
+      document.body.addEventListener('mouseover', function(ev) {
+        if (!document.body.classList.contains('no-tips')) return;
+        var el = ev.target.closest && ev.target.closest('[title]');
+        while (el) {
+          if (el.title) { el.setAttribute('data-title-off', el.title); el.title = ''; }
+          el = el.parentElement && el.parentElement.closest('[title]');
+        }
+      }, true);
       // 歌词保存位置（自动下载歌词后写到哪）
       var _ls = $('#selLyricSave');
       var _lsv = localStorage.getItem('fb2k_lyric_save');
@@ -2586,6 +2621,7 @@
           }
           clearTimeout(timer);
           timer = setTimeout(function() {
+            if (body.classList.contains('no-tips')) return;
             var tipText = el.getAttribute('data-tip');
             // 控件上看得见的文字与提示完全相同 → 不再重复提示（图标模式 / 窄窗口里文字被隐藏时 innerText 为空，仍会提示）
             var vis = String(el.innerText || '').replace(/\s+/g, ' ').trim();
@@ -3882,7 +3918,7 @@
         'fb2k_pl_view_mode', 'fb2k_pl_sort', 'fb2k_pl_grid_sort', 'fb2k_pl_grid_size',
         'fb2k_pl_columns', 'fb2k_pl_col_widths_g', 'fb2k_pl_col_aligns',
         'fb2k_bio_proxy', 'bio_layout_mode', 'bio_image_ratio', 'bio_swapped', 'bio_feather_edge',
-        'fb2k_accent_mode', 'fb2k_accent_hex', 'fb2k_follow_playing', 'fb2k_sidebar_mode', 'fb2k_start_view', 'fb2k_last_view', 'fb2k_np_tools_autohide', 'fb2k_lyric_save', 'fb2k_lyric_bar', 'fb2k_hide_scrollbar', 'fb2k_pl_group'
+        'fb2k_accent_mode', 'fb2k_accent_hex', 'fb2k_follow_playing', 'fb2k_sidebar_mode', 'fb2k_start_view', 'fb2k_last_view', 'fb2k_np_tools_autohide', 'fb2k_lyric_save', 'fb2k_lyric_bar', 'fb2k_hide_scrollbar', 'fb2k_no_tips', 'fb2k_pl_group'
       ];
       try { window.localStorage.removeItem('fp_start_eff'); } catch (e) {}
       try {
@@ -7562,6 +7598,7 @@
       try {
         const st = await invoke('playback.getState');
         this.playing = st.state === 'playing';
+        this._pbState = st.state;
         this.updatePlayBtn();
         this.updateCdState(st.state);
         this._updateNavHeader();
@@ -8894,6 +8931,8 @@
           invoke('playlist.setActive', { playlist: this.curPl }).catch(() => {});
           this.refreshPl();
           this._updateDeleteBtnState();
+          this._plListSwitchAt = Date.now();
+          this._plListReturnArm();      // 自动跟随开着：看的不是正在播放的列表时，闲置一会儿后自动回去
         };
         const active = await invoke('playlist.getActive');
         if (active && active.found) {
@@ -9217,6 +9256,7 @@
           var u = Object.keys(groups[k]._artists);
           groups[k].artist = (gby === 'artist' || gby === 'albumartist') ? '' : (u.length === 1 ? u[0] : (u.length > 1 ? '多位艺术家' : ''));
         });
+        if (gby === 'folder') this._plAssignFolderSegs(groups);
         if (this._plSortBy === 'date') {
           var _selfPl = this;
           Object.keys(groups).forEach(function(k) { groups[k]._dateVal = _selfPl._plGroupMinDate(groups[k], plFiltered); });
@@ -9270,6 +9310,7 @@
             this._plLayout.push({
               type: 'group', top: y, height: 60,
               album: albumKey, albumName: g.album, artist: g.artist, artistRaw: g.artistRaw, year,
+              folderSegs: g._segs, folderFull: g._segsFull,
               count: g.tracks.length, duration: durTotal,
               coverPath: firstPath, collapsed: isCollapsed,
             });
@@ -9684,7 +9725,12 @@
             + '<span class="' + chevClass + '">▶</span>'
             + '<img class="grp-cover" src="" alt="" decoding="async" width="30" height="30" style="display:none">'
             + '<span class="grp-icon">♫</span>'
-            + '<span class="grp-name">' + escapeHtml(item.albumName || item.album) + '</span>'
+            + (item.folderSegs && item.folderSegs.length
+              ? '<span class="grp-name grp-path" title="' + escapeHtml(item.folderFull || '') + '">' + item.folderSegs.map(function(sg, si, arr) {
+                  var cls = arr.length === 1 ? 'seg-last' : (si === 0 ? 'seg-first' : (si === arr.length - 1 ? 'seg-last' : 'seg-mid'));
+                  return '<span class="grp-seg ' + cls + '">' + escapeHtml(sg) + '</span>';
+                }).join('<span class="grp-sep">/</span>') + '</span>'
+              : '<span class="grp-name">' + escapeHtml(item.albumName || item.album) + '</span>')
             + '<span class="grp-artist">' + escapeHtml(item.artist) + '</span>'
             + '<span class="grp-year">' + escapeHtml(item.year) + '</span>'
             + '<span class="grp-count">' + Tf('{0} 首', item.count) + ' · ' + durStr + '</span>'
@@ -9856,6 +9902,7 @@
           self._plLayout.push({
             type: 'group', top: y, height: 60,
             album: albumKey, albumName: g.album, artist: g.artist, artistRaw: g.artistRaw,
+            folderSegs: g._segs, folderFull: g._segsFull,
             year: (ft && ft.date) ? ft.date.substr(0, 4) : '',
             count: g.tracks.length,
             duration: g.tracks.reduce(function(s, i) { return s + ((items[i] && items[i].duration) || 0); }, 0),
@@ -10752,7 +10799,12 @@
       if (!target) return;
       var container = this._plContainer;
       var viewH = container.clientHeight || 0;
-      container.scrollTop = Math.max(0, target.top - Math.round(viewH / 3));
+      var goTop = Math.max(0, target.top - Math.round(viewH / 3));
+      if (this._forceFollow === true) {        // 定位按钮 / Ctrl+J：滑过去
+        this._plReturnGlide(goTop);
+        return;
+      }
+      container.scrollTop = goTop;
       // 按新滚动位置直接渲染一次，避免等 scroll 事件时出现一帧空白
       this._renderPlVisible(this._plRenderItems);
     },
@@ -11119,6 +11171,32 @@
       }
       return min;
     },
+    // “文件夹”分组的组头名称：显示相对于列表公共根目录的路径（序号通常在公共根的下一级），方便按序号快速找。
+    // 公共根下只剩 1 段 → 那一段；超过 3 段 → 第一段 … 最后一段；各组毫无公共前缀（来源混杂）→ 只取最后两级
+    _plAssignFolderSegs: function(groups) {
+      var keys = Object.keys(groups), all = [];
+      keys.forEach(function(k) {
+        var g = groups[k];
+        g._segs0 = String(g.folder || '').split(/[\\\/]+/).filter(Boolean);
+        all.push(g._segs0);
+      });
+      var common = 0;
+      if (all.length > 1) {
+        var minLen = Math.min.apply(null, all.map(function(a) { return a.length; }));
+        for (; common < minLen; common++) {
+          var seg = all[0][common].toLowerCase();
+          if (!all.every(function(a) { return a[common].toLowerCase() === seg; })) break;
+        }
+      }
+      keys.forEach(function(k) {
+        var g = groups[k], segs = g._segs0, rel = segs.slice(common);
+        if (!rel.length) rel = segs.length ? [segs[segs.length - 1]] : [g.album];
+        else if (common === 0 && rel.length > 2) rel = rel.slice(-2);
+        else if (rel.length > 3) rel = [rel[0], '…', rel[rel.length - 1]];
+        g._segs = rel;
+        g._segsFull = g.folder || '';
+      });
+    },
     _plGroupComparator: function(groupsObj) {
       var sortBy = this._plSortBy;
       var sg = this._plGroupSortDesc ? -1 : 1;      // 分组排序的方向（升序 / 降序）
@@ -11484,7 +11562,9 @@
       if (!ctn || !cardEl) return;
       var ctnRect = ctn.getBoundingClientRect();
       var cardRect = cardEl.getBoundingClientRect();
-      ctn.scrollTop = Math.max(0, ctn.scrollTop + cardRect.top - ctnRect.top - (gap == null ? 10 : gap));
+      var goTop = Math.max(0, ctn.scrollTop + cardRect.top - ctnRect.top - (gap == null ? 10 : gap));
+      if (this._forceFollow === true) this._plReturnGlide(goTop);    // 定位按钮 / Ctrl+J：滑过去
+      else ctn.scrollTop = goTop;
     },
     _bindPlFollowTracking: function() {
       var ctn = this._plContainer;
@@ -11495,7 +11575,7 @@
       ctn.addEventListener('mouseenter', touch);
       ctn.addEventListener('mousemove', touch);
       ctn.addEventListener('wheel', touch, { passive: true });
-      ctn.addEventListener('mouseleave', function() { self._plMouseInside = false; self._plMouseTime = 0; });
+      ctn.addEventListener('mouseleave', function() { self._plMouseInside = false; self._plMouseTime = 0; self._plMouseLeftAt = Date.now(); });
     },
     _followAlignWhenIdle: function(card) {
       if (!this._followOn()) return;
@@ -11776,6 +11856,7 @@
     _plReturnGlide: function(top) {
       var self = this, ctn = this._plContainer;
       if (!ctn) return;
+      top = Math.min(top, Math.max(0, ctn.scrollHeight - ctn.clientHeight));   // 够不着的位置会让动画一直转
       var LAMBDA = 8, last = performance.now(), expected = ctn.scrollTop;
       this._plProgramScroll = true;
       var step = function(ts) {
@@ -11819,9 +11900,10 @@
         clearInterval(this._libWatchTimer); this._libWatchTimer = null; return;
       }
       var now = Date.now();
-      var idle = now - (this._libScrollActiveAt || 0) > 2500;
-      var away = this._libMouseInside === false;
-      if (!idle && !away) return;
+      var idle = now - (this._libScrollActiveAt || 0) > 10000;
+      var away = this._libMouseInside === false && now - (this._libMouseLeftAt || 0) > 10000;   // 鼠标离开后也要等 10 秒
+      if (this._pbState === 'stopped' && !this._forceFollow) return;   // 停止播放时，自动跟随暂停
+      if (!idle && !away && !this._forceFollow) return;   // 点了定位按钮（_forceFollow）时不用等
       var top = ct.scrollTop + (r.top - cr.top) - Math.max(40, cr.height / 4);
       this._libGlide(Math.max(0, top));
       clearInterval(this._libWatchTimer); this._libWatchTimer = null;
@@ -11829,6 +11911,7 @@
     _libGlide: function(top) {
       var self = this, ct = $('#libraryContainer');
       if (!ct) return;
+      top = Math.min(top, Math.max(0, ct.scrollHeight - ct.clientHeight));
       var LAMBDA = 8, last = performance.now(), expected = ct.scrollTop;
       this._libProgramScroll = true;
       var step = function(ts) {
@@ -11843,14 +11926,40 @@
       };
       requestAnimationFrame(step);
     },
+    // 自动跟随：切到了别的播放列表浏览，闲置满 10 秒（没滚动、没动鼠标，或鼠标离开满 10 秒）就回到正在播放的列表并滑到那一首。
+    // 列表里有搜索词时不动（不替用户清搜索）
+    _plListReturnArm: function() {
+      if (!this._followOn() || this._plListReturnTimer) return;
+      var self = this;
+      this._plListReturnTimer = setInterval(function() { self._plListReturnTick(); }, 1000);
+    },
+    _plListReturnTick: async function() {
+      var stop = function(me) { clearInterval(me._plListReturnTimer); me._plListReturnTimer = null; };
+      if (!this._followOn()) { stop(this); return; }
+      if (this._currentView !== 'playlist' || this._plListReturnBusy || this._plSearchQuery) return;
+      if (this._pbState === 'stopped') return;                      // 停止播放时，自动跟随暂停
+      var now = Date.now(), IDLE_MS = 10000;
+      var last = Math.max(this._plListSwitchAt || 0, this._plScrollActiveAt || 0, this._plMouseInside ? (this._plMouseTime || 0) : 0);
+      var awayLong = this._plMouseInside === false && now - Math.max(this._plMouseLeftAt || 0, this._plListSwitchAt || 0) > IDLE_MS;
+      if (now - last <= IDLE_MS && !awayLong) return;
+      this._plListReturnBusy = true;
+      try {
+        var pp = await invoke('playback.getPlayingPlaylist').catch(function() { return null; });
+        if (!pp || pp.found !== true || pp.playlist == null) { stop(this); return; }
+        if (Number(pp.playlist) === Number(this.curPl)) { stop(this); return; }   // 本来就在正在播放的列表里
+        stop(this);
+        await this._locateInPlaylistEnsure();
+      } finally { this._plListReturnBusy = false; }
+    },
     _plReturnTick: function() {
       if (!this._followOn()) { clearInterval(this._plReturnTimer); this._plReturnTimer = null; return; }
       var ctn = this._plContainer;
       if (!ctn || !ctn.isConnected) { clearInterval(this._plReturnTimer); this._plReturnTimer = null; return; }
       if (this._currentView !== 'playlist') return;
-      var now = Date.now(), IDLE_MS = 2500;
+      var now = Date.now(), IDLE_MS = 10000;
       var scrollIdle = now - (this._plScrollActiveAt || 0) > IDLE_MS;
-      var mouseAway = this._plMouseInside === false;
+      var mouseAway = this._plMouseInside === false && now - (this._plMouseLeftAt || 0) > IDLE_MS;   // 鼠标离开后也要等 10 秒
+      if (this._pbState === 'stopped' && !this._forceFollow) return;   // 停止播放时，自动跟随暂停
       if (!scrollIdle && !mouseAway) return;
       if (this._plViewMode === 'albums') {
         var card = ctn.querySelector('.pl-album-card.playing');
@@ -12646,6 +12755,9 @@
           return;
         }
         tree.innerHTML = '';
+        var _rcol = new Intl.Collator('zh-CN-u-co-pinyin', { numeric: true, sensitivity: 'base' });   // 根目录正序：英文/数字在前、中文在后（按拼音），不分大小写，数字按大小
+        var _rgrp = function(r) { return /^[\u3400-\u9fff]/.test(String(r.displayName || '').trim()) ? 1 : 0; };
+        rootList = rootList.slice().sort(function(x, y) { return (_rgrp(x) - _rgrp(y)) || _rcol.compare(String(x.displayName || ''), String(y.displayName || '')); });
         for (const root of rootList) {
           var rootAbs = root.absolutePath || root.path || '';
           var matchedCnt = this._getMatchedTrackCount(rootAbs);
@@ -12662,7 +12774,7 @@
             absPath: rootAbs
           }));
         }
-        if (!this._filterDirSet || this._libSearchQuery) {
+        if (this._libSearchQuery) {   // 搜索时仍自动展开根目录，直接看到匹配项；平时全部收起
           var _pendExp = this._treeItems.filter(t => t.depth === 0 && t.el.parentNode).map(t => this._expandNode(t));
           Promise.allSettled(_pendExp).then(() => this._syncTreeDirIcons()).catch(() => {});
         }
@@ -13143,8 +13255,12 @@
       var cands = [];
       var key = await this._eoleCacheKey(album, artist, trackPath);
       if (key) cands.push(key);
-      var folder = this._extractPlFolder(trackPath);
-      if (folder) cands.push('p' + this._shortFolderHash(folder) + '.jpg');
+      // 目录哈希的缩略图只给“标签不足、没法按专辑算键”的曲目用（与 _thumbKeyFor 写盘规则一致）；
+      // 有专辑键的曲目不能再退到它，否则同一文件夹里不同专辑/歌手的曲目会共用同一张图（如“单曲”文件夹）
+      if (!key) {
+        var folder = this._extractPlFolder(trackPath);
+        if (folder) cands.push('p' + this._shortFolderHash(folder) + '.jpg');
+      }
       for (var i = 0; i < cands.length; i++) {
         try {
           // 读缓存目录要加超时（可能在链路盘/NAS，挂住会占着 _plBatchBusy，挡住滚动预读）
@@ -14126,7 +14242,7 @@
       ct.addEventListener('mouseenter', function() { self._libMouseInside = true; });
       ct.addEventListener('mousemove', function() { self._libMouseInside = true; self._libMouseTime = Date.now(); });
       ct.addEventListener('wheel', function() { self._libMouseInside = true; self._libMouseTime = Date.now(); }, { passive: true });
-      ct.addEventListener('mouseleave', function() { self._libMouseInside = false; self._libMouseTime = 0; });
+      ct.addEventListener('mouseleave', function() { self._libMouseInside = false; self._libMouseTime = 0; self._libMouseLeftAt = Date.now(); });
     },
     async _smartPlay(label, value, query) {
       try {
@@ -16393,8 +16509,48 @@
         }
 
         var isPlaylistSel = sel.id === 'playlistSelect';
+        var csFilterInput = null;
         function rebuildItems() {
           panel.innerHTML = '';
+          csFilterInput = null;
+          // 播放列表多（≥15 个）时，面板第一行加一个按列表名过滤的输入框（固定在顶部）
+          if (isPlaylistSel && sel.options.length >= 15) {
+            var fw = document.createElement('div');
+            fw.className = 'cs-filter';
+            fw.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS.search || '') + '</svg>';
+            var fi = document.createElement('input');
+            fi.type = 'text'; fi.autocomplete = 'off'; fi.spellcheck = false;
+            fi.placeholder = T('查找列表...');
+            fw.appendChild(fi);
+            panel.appendChild(fw);
+            csFilterInput = fi;
+            var applyFilter = function() {
+              var q = fi.value.trim().toLowerCase();
+              panel.querySelectorAll('.custom-select-item').forEach(function(it) {
+                var nm = it.querySelector('.cs-item-name');
+                var hit = !q || (nm && nm.textContent.toLowerCase().indexOf(q) >= 0);
+                it.style.display = hit ? '' : 'none';
+              });
+              if (panel._openUp) {            // 向上弹出时，高度变了要把顶边重新算
+                var trr = trigger.getBoundingClientRect();
+                panel.style.top = Math.max(0, trr.top - panel.getBoundingClientRect().height - 4) + 'px';
+              }
+            };
+            fi.addEventListener('input', applyFilter);
+            fi.addEventListener('keydown', function(e) {
+              e.stopPropagation();
+              if (e.isComposing) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                var first = Array.from(panel.querySelectorAll('.custom-select-item')).find(function(it) { return it.style.display !== 'none' && !it.classList.contains('disabled'); });
+                if (first) first.click();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                if (fi.value) { fi.value = ''; applyFilter(); } else closePanel();
+              }
+            });
+            fi.addEventListener('keyup', function(e) { e.stopPropagation(); });
+          }
           Array.from(sel.options).forEach(function(opt) {
             var item = document.createElement('div');
             item.className = 'custom-select-item';
@@ -16464,7 +16620,9 @@
           panel.style.maxWidth = '';
           panel.style.maxHeight = '';
           panel.style.overflowY = '';
+          panel._openUp = false;
           requestAnimationFrame(function() {
+            if (csFilterInput) csFilterInput.focus();
             var pr = panel.getBoundingClientRect();
             if (pr.right > window.innerWidth) {
               panel.style.left = (window.innerWidth - pr.width - 8) + 'px';
@@ -16475,6 +16633,7 @@
             if (belowBottom > window.innerHeight) {
               var upTop = tr.top - pr.height - 4;
               if (upTop >= 0) {
+                panel._openUp = true;
                 panel.style.top = upTop + 'px';
                 panel.style.maxHeight = '';
                 panel.style.overflowY = '';

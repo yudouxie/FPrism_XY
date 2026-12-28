@@ -1,5 +1,19 @@
 Upgrade Log:
 
+FPrism_XY v1.92 (2026-12-27)
+修复歌词右键菜单偶尔点了菜单项后不消失的问题：快速连续右击时会叠出多份菜单，现在只保留最新一份，关闭时一并清掉残留；
+修复同一文件夹里不同专辑、不同歌手的曲目共用同一张封面的问题：没有自己封面缓存的曲目，原来会退到整个文件夹共用的那张缩略图，现在只有标签不足、算不出专辑的曲目才用它；
+增加设置“界面显示”里的“不使用悬停提示”选项：开启后，自定义提示和系统提示都不再显示；
+优化播放列表：点“+”新建列表后，焦点自动转到新列表；
+优化播放列表“文件夹”分组的组头名称：显示相对于列表公共根目录的路径（如 075 / KYQ10Q~X），序号一段不截断，过长的中间段自动省略；
+优化播放列表的自动跟随：浏览的不是正在播放的列表时，闲置满 10 秒自动回到正在播放的列表并滑到那一首；停止播放时自动跟随暂停；
+优化列表和媒体库的自动跟随：手动滚动离开正在播放的曲目后，停手或鼠标离开满 10 秒才自动滑回（原来是 2.5 秒，鼠标离开立即滑回）；
+优化定位按钮（◎ / Ctrl+J）：播放列表和媒体库里都以滚动动画滑到正在播放的曲目，不再瞬间跳过去；
+优化媒体库文件夹视图：根目录按名称正序排列（英文、数字在前，中文在后按拼音，不分大小写，数字按大小比）；
+优化媒体库文件夹视图：打开时根目录默认全部收起，不再自动展开一层（搜索时仍自动展开）；
+优化播放列表搜索框的提示文字：“列表搜索…”改为“表内搜索…”，与“列表”的其它搜索区分；
+增加播放列表下拉框的查找：列表数达到 15 个时，打开下拉面板，第一行出现放大镜输入框，可按列表名过滤，回车选中第一项，Esc 先清空再关闭。
+
 FPrism_XY v1.91 (2026-12-26)
 优化媒体库：不再主动标出正在播放的曲目，点“定位”后才标出，并跟随换歌，离开媒体库后清除（开启“自动跟随播放”时仍自动标出）；
 优化歌词栏：关闭时不再读取、搜索歌词，打开时补载当前曲目；两侧留白与控制栏对齐；
@@ -7,16 +21,6 @@ FPrism_XY v1.91 (2026-12-26)
 增加歌词栏的双语显示：同一时间的两行歌词上下两行显示，译文字号较小，这首歌有双语时整首的歌词栏加高；
 增加歌词编辑框的编辑工具：平移选中行（±0.1 秒、±0.5 秒）、边播放边打轴（F2，或在歌词行上右击）、续播（F3，从选中行的时间点开始播放）、清除时间戳、整理格式，均可用 Ctrl+Z 撤销，同一时间戳的相邻两行（双语歌词）会一起处理；
 移除 ESLyric 相关的悬浮歌词、桌面歌词按钮、设置与代码，原 CC 图标改为开关歌词栏。
-
-FPrism_XY v1.91 (2026-12-26)
-
-Optimised the library: the playing item is no longer marked automatically; it is marked after you click Locate, follows track changes, and is cleared when you leave the library (still marked automatically when "follow playing" is on).
-Optimised the lyric bar: when it is turned off it no longer loads or searches for lyrics, and it loads the current track's lyrics when turned on; its side margins now line up with the control bar.
-Optimised the lyric editor: clicking outside it no longer closes it, so you can edit while playing; if the track changes during editing, saving is refused so the lyrics are not saved to a different track.
-Added bilingual display to the lyric bar: two lines with the same timestamp are shown stacked, with a smaller translation, and the bar is taller for the whole track when it has bilingual lyrics.
-Added editing tools to the lyric editor: shift selected lines (±0.1 s, ±0.5 s), stamp timestamps while playing (F2, or right-click a lyric line), play on from the selected line (F3), remove timestamps, and tidy up formatting; all can be undone with Ctrl+Z, and adjacent lines sharing a timestamp (bilingual lyrics) are handled together.
-Removed the ESLyric-related floating lyrics and desktop lyrics buttons, settings and code; the former CC icon now toggles the lyric bar.
-
 
 FPrism_XY v1.90 (2026-12-25)
 增加歌词栏：在播放控制栏上方显示当前一行歌词（设置里可关闭）；
@@ -227,6 +231,30 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.92 (2026-12-27)
+
+Fixed the lyrics right-click menu occasionally staying open after choosing an item: right-clicking quickly several times could stack several menus; now only the latest one is kept and any leftovers are cleared when it closes.
+Fixed tracks from different albums and artists in the same folder sharing one cover: tracks without their own cached thumbnail used to fall back to a thumbnail shared by the whole folder; now only tracks with too few tags to identify an album use it.
+Added a "Turn off hover tooltips" option under Interface in Settings: when on, neither the custom tooltips nor the system tooltips are shown.
+Optimised the playlist: after creating a list with the "+" button, focus now moves to the new list.
+Optimised the group headers of the playlist's "Folder" grouping: they now show the path relative to the common root of the list (e.g. 075 / KYQ10Q~X); the first segment (usually the serial number) is never truncated and long middle segments are shortened automatically.
+Optimised auto-follow in the playlist: when you are browsing a list other than the playing one, the view returns to the playing list and glides to the playing track after 10 seconds of inactivity; auto-follow is paused while playback is stopped.
+Optimised auto-follow in the playlist and the library: after you scroll away from the playing track, the view now glides back only after 10 seconds of no scrolling or of the mouse being outside (previously 2.5 seconds, and immediately when the mouse left).
+Optimised the Locate button (◎ / Ctrl+J): the playlist and the library now glide to the playing track with a scrolling animation instead of jumping.
+Optimised the library folder view: root folders are now sorted by name in ascending order (English and digits first, then Chinese by pinyin; case-insensitive, numbers compared by value).
+Optimised the library folder view: root folders are now all collapsed when it opens instead of being expanded one level automatically (still expanded automatically while searching).
+Optimised the placeholder text of the playlist search box: "Search list…" is now "Search in list…", to tell it apart from other searches.
+Added a search to the playlist drop-down: when there are 15 or more lists, the first row of the opened panel is a magnifier input that filters lists by name; Enter picks the first match, Esc clears the text first and then closes the panel.
+
+FPrism_XY v1.91 (2026-12-26)
+
+Optimised the library: the playing item is no longer marked automatically; it is marked after you click Locate, follows track changes, and is cleared when you leave the library (still marked automatically when "follow playing" is on).
+Optimised the lyric bar: when it is turned off it no longer loads or searches for lyrics, and it loads the current track's lyrics when turned on; its side margins now line up with the control bar.
+Optimised the lyric editor: clicking outside it no longer closes it, so you can edit while playing; if the track changes during editing, saving is refused so the lyrics are not saved to a different track.
+Added bilingual display to the lyric bar: two lines with the same timestamp are shown stacked, with a smaller translation, and the bar is taller for the whole track when it has bilingual lyrics.
+Added editing tools to the lyric editor: shift selected lines (±0.1 s, ±0.5 s), stamp timestamps while playing (F2, or right-click a lyric line), play on from the selected line (F3), remove timestamps, and tidy up formatting; all can be undone with Ctrl+Z, and adjacent lines sharing a timestamp (bilingual lyrics) are handled together.
+Removed the ESLyric-related floating lyrics and desktop lyrics buttons, settings and code; the former CC icon now toggles the lyric bar.
 
 FPrism_XY v1.90 (2026-12-25)
 

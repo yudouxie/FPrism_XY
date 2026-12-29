@@ -1,5 +1,24 @@
 Upgrade Log:
 
+FPrism_XY v1.93 (2026-12-28)
+优化窄窗口下的底部播放控制：进度条从内容区左边缘起（原来空出 156px，进度条变长），静音按钮右端与上方内容对齐，窗口再窄也保留总时长；
+优化播放列表页头右侧按钮的间隙：与下一行按钮一致（6px 改为 8px），上下两排按钮对齐；
+优化窄窗口下的列隐藏：标题和文件名都显示时，保留靠左的那一列，不再总是先隐藏文件名（播放列表、曲目搜索、播放队列）；
+优化页面内容与底部栏的间距：由 24px 缩到 16px（有无歌词栏都一样），列表下方不再空出一截；
+增加播放列表列菜单里的“轨号 #”：轨号列可隐藏、恢复；
+优化播放列表（列表视图）的分组标头：展开箭头和文字底部对齐封面，标头下方的分隔线改为强调色；
+优化播放列表（列表视图）分组标头的右端：专辑内曲目数和总时长的右端与“时长”列对齐，总时长超过 1 小时按 时:分:秒 显示，超过 24 小时带天数；
+优化播放列表（列表视图）分组标头高度：由 60px 增到 65px，封面上方多留 5px；
+优化设置里的“列表自动定位”：只作用于播放列表；媒体库里点了“定位”按钮（或 Ctrl+J）后才跟随播放，切离媒体库后失效；
+优化图标：媒体库的“专辑 / 艺术家 / 流派 / 文件夹”标签加了图标（勾选“只使用小控件”时只显示图标），“定位”“库检查”换成新图标；播放列表的“新建列表”“添加文件”“添加文件夹”“清空”也换成图标；
+优化媒体库页顶部的对齐：“媒体库配置”按钮文字改为“库配置”，与“库检查”宽度一致并对着下方“流派 / 文件夹”标签，四个标签等宽；
+优化播放列表右上两排按钮的对齐：按钮统一为 28px 方块，排序按钮分两档宽度（对着标头右侧三个或四个按钮）；
+优化播放列表的表头：排序三角没排序时不占位，右对齐的列排序时文字往左让位、三角右侧对齐列右边缘；表头右边留出滚动条的宽度，各列与下面内容对齐；
+优化播放列表的“时长”列：固定右对齐，对齐菜单里不再提供选项；
+优化播放列表标头的列表下拉框：宽度缩小（160–220px），窗口窄时自动缩短，不再把右边按钮顶出内容区；
+优化媒体库页缩窄时的排版：先把标签和“库配置 / 库检查”收成图标，仍放不下时曲库搜索框收成放大镜（点开展开，失焦且无内容时收回），不再换行或互相重叠；
+优化媒体库页的间隙与宽度：按钮间隙统一为 8px（与播放列表一致），曲库搜索框宽度与“全部 + 路径”一致。
+
 FPrism_XY v1.92 (2026-12-27)
 修复歌词右键菜单偶尔点了菜单项后不消失的问题：快速连续右击时会叠出多份菜单，现在只保留最新一份，关闭时一并清掉残留；
 修复同一文件夹里不同专辑、不同歌手的曲目共用同一张封面的问题：没有自己封面缓存的曲目，原来会退到整个文件夹共用的那张缩略图，现在只有标签不足、算不出专辑的曲目才用它；
@@ -231,6 +250,26 @@ FPrism_XY v1.23 (2026-12-08)
 其它一些如滑动条颜色，下拉框透明度，tooltip文字一致性等界面优化；
 增加适度的使用帮助说明。
 
+
+FPrism_XY v1.93 (2026-12-28)
+
+Optimised the bottom playback controls in narrow windows: the progress bar now starts at the left edge of the content area (previously 156 px were left empty, so the bar is much longer), and the right end of the mute button lines up with the content above; the total duration is kept however narrow the window is.
+Optimised the spacing of the buttons at the right of the playlist header: it now matches the row below (6 px to 8 px), so the two rows of buttons line up.
+Optimised column hiding in narrow windows: when both Title and File name are shown, the one further left is kept instead of always hiding File name first (playlist, track search and queue).
+Optimised the spacing between the page content and the bottom bar: reduced from 24 px to 16 px (with or without the lyric bar), so the list no longer leaves a gap below.
+Added "Track no. #" to the playlist column menu: the track number column can now be hidden and restored.
+Optimised the group headers of the playlist (list view): the expand arrow and the text are now bottom-aligned to the cover, and the line under the header uses the accent colour.
+Optimised the right end of the playlist group headers (list view): the track count and total time now line up with the Duration column; a total over 1 hour is shown as h:mm:ss, and over 24 hours includes days.
+Optimised the height of the playlist group headers (list view): from 60 px to 65 px, leaving 5 px above the cover.
+Optimised the setting that auto-locates the playing track in the list: it now only applies to the playlist; in the media library, playback is followed only after pressing the Locate button (or Ctrl+J) until you leave the library.
+Optimised icons: the media library tabs (Album / Artist / Genre / Folder) now have icons (icons only when "Always use compact controls" is on), and Locate and Library check have new icons; New list, Add files, Add folder and Clear in the playlist now use icons too.
+Optimised the alignment at the top of the media library page: the "Media Library settings" button is now labelled "Library settings", has the same width as "Library check" and sits above the Genre / Folder tabs, and the four tabs have equal widths.
+Optimised the alignment of the two rows of buttons at the top right of the playlist: all are 28 px squares, and the sort button comes in two widths (matching the three or four buttons above it).
+Optimised the playlist header row: the sort triangle takes no space when not sorting, and in right-aligned columns the text moves left to make room while the triangle's right side lines up with the column edge; the header also leaves room for the scrollbar so the columns line up with the rows below.
+Optimised the playlist Duration column: it is always right-aligned, and the alignment menu no longer offers options for it.
+Optimised the playlist selector at the top of the playlist page: narrower (160-220 px) and it shrinks in narrow windows instead of pushing the buttons out of the content area.
+Optimised the media library page layout when narrowed: the tabs and Library settings / Library check first turn into icons, and if it still does not fit the library search box becomes a magnifier button (click to expand, collapses again when it loses focus and is empty), instead of wrapping or overlapping.
+Optimised spacing and widths on the media library page: button gaps are now 8 px (same as the playlist page) and the library search box is as wide as the All + Path buttons.
 
 FPrism_XY v1.92 (2026-12-27)
 

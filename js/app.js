@@ -275,6 +275,17 @@
     return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
   }
 
+  // 分组汇总时长：不到 1 小时 m:ss；1 小时以上 h:mm:ss；满 24 小时再拆出“天”
+  function fmtTimeLong(s) {
+    if (!s || isNaN(s)) return '0:00';
+    s = Math.floor(s);
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    var p2 = function(n) { return String(n).padStart(2, '0'); };
+    if (d > 0) return Tf('{0} 天', d) + ' ' + h + ':' + p2(m) + ':' + p2(ss);
+    if (h > 0) return h + ':' + p2(m) + ':' + p2(ss);
+    return m + ':' + p2(ss);
+  }
+
   function escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -2420,6 +2431,7 @@
         _cc.addEventListener('change', e => {
           localStorage.setItem('fb2k_compact_only', e.target.checked ? 'true' : 'false');
           this._plUpdateToolbarDensity(true);
+          if (this._libCfgUpdate) this._libCfgUpdate();
         });
       }
       // 左边栏显示模式
@@ -2444,16 +2456,78 @@
           try {
             var bar = libView.querySelector('.lib-toolbar'), h2 = libView.querySelector('.view-header h2');
             var wrapped = function() { return bar && h2 && bar.offsetTop > h2.offsetTop + 4; };
-            libView.classList.remove('lib-cfg-compact');
-            if (localStorage.getItem('fb2k_compact_only') === 'true') {
-              libView.classList.add('lib-cfg-compact');
+            // 量“带文字时的自然宽度”：先关掉过渡动画并去掉图标化，量完再决定
+            libView.classList.add('lib-measuring');
+            libView.classList.remove('lib-cfg-compact', 'lib-tabs-icons', 'lib-search-collapsed', 'lib-search-expanded');
+            var compactOnly = localStorage.getItem('fb2k_compact_only') === 'true';
+            var hdr = libView.querySelector('.view-header'), line = libView.querySelector('.tabs-line');
+            // 先缩按钮、最后才换行：左边（标题，或筛选按钮 + 路径选项 + 搜索框排成一行）要的宽度 + 间隙 + 右边“定位 + 四个标签”带文字的宽度，
+            // 超过标题区宽度，就把标签和“库配置 / 库检查”一起收成图标；收成图标还放不下，才轮到搜索框换行
+            var tight = false;
+            if (hdr && line) {
+              var h2 = hdr.querySelector('h2'), row2 = libView.querySelectorAll('.lib-tb-row')[1];
+              var leftMin = h2 ? h2.scrollWidth : 0;
+              if (row2) {
+                var kids = [].filter.call(row2.children, function(k) { return k.offsetWidth > 0; });
+                var rowGap = parseFloat(getComputedStyle(row2).columnGap) || 0;
+                var oneLine = kids.reduce(function(s, k) { return s + k.offsetWidth; }, 0) + rowGap * Math.max(0, kids.length - 1);
+                leftMin = Math.max(leftMin, oneLine);
+              }
+              tight = leftMin + 10 + line.getBoundingClientRect().width > hdr.getBoundingClientRect().width + 0.5;
+            }
+            if (compactOnly || tight) {
+              libView.classList.add('lib-tabs-icons', 'lib-cfg-compact');
             } else if (wrapped()) {
               libView.classList.add('lib-cfg-compact');
               if (wrapped()) libView.classList.remove('lib-cfg-compact');
             }
+            // 收成图标后左边一整行（含搜索框）还是放不下：搜索框收成放大镜，不换行
+            var searchTight = false;
+            if (hdr && line) {
+              var r2 = libView.querySelectorAll('.lib-tb-row')[1];
+              if (r2) {
+                var ks = [].filter.call(r2.children, function(k) { return k.offsetWidth > 0; });
+                var rg = parseFloat(getComputedStyle(r2).columnGap) || 0;
+                var one = ks.reduce(function(s, k) { return s + k.offsetWidth; }, 0) + rg * Math.max(0, ks.length - 1);
+                searchTight = one + 10 + line.getBoundingClientRect().width > hdr.getBoundingClientRect().width + 0.5;
+              }
+            }
+            libView.classList.toggle('lib-search-collapsed', searchTight);
+            if (searchTight && self._libSearchExpanded === true) libView.classList.add('lib-search-expanded');
+            else if (!searchTight) self._libSearchExpanded = false;
+            var _st = document.getElementById('btnLibSearchToggle'), _si = document.getElementById('libSearch');
+            if (_st && _si) _st.classList.toggle('active', !!_si.value);
+            void libView.offsetWidth;   // 在关着过渡的状态下先算出最终样式，再放开过渡：否则每次量完都会从“带文字”动画过渡到图标，缩放时就一直闪
+            libView.classList.remove('lib-measuring');
           } catch (e) {}
           busy = false;
         };
+        // 搜索框宽度 = “全部”按钮 + 间隙 + “路径”选项（文件夹视图里有路径选项时）：换行后上下左右边对齐，一行也放得更紧凑，迟一点才换行
+        var syncSw = function() {
+          var fb = document.getElementById('libFilterBtn'), po = document.getElementById('libPathOpt');
+          var gap = parseFloat(getComputedStyle(fb && fb.parentNode || libView).columnGap) || 0;
+          var w = (fb && fb.offsetWidth && po && po.offsetWidth) ? fb.offsetWidth + gap + po.offsetWidth : 0;
+          libView.style.setProperty('--lib-sw', w ? w + 'px' : '');
+          if (!w) libView.style.removeProperty('--lib-sw');
+        };
+        if (typeof ResizeObserver === 'function') {
+          var _swRo = new ResizeObserver(syncSw);
+          ['libFilterBtn', 'libPathOpt'].forEach(function(id) { var el = document.getElementById(id); if (el) _swRo.observe(el); });
+        }
+        syncSw();
+        var _tg = document.getElementById('btnLibSearchToggle'), _in = document.getElementById('libSearch');
+        var _collapse = function() {
+          if (!self._libSearchExpanded) return;
+          if (_in && (_in.value || document.activeElement === _in)) return;
+          self._libSearchExpanded = false;
+          update();
+        };
+        if (_tg && _in) {
+          _tg.addEventListener('click', function() { self._libSearchExpanded = true; update(); _in.focus(); });
+          _in.addEventListener('blur', function() { setTimeout(_collapse, 200); });
+          _in.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !e.isComposing && !_in.value) _collapse(); });
+          _in.addEventListener('input', function() { _tg.classList.toggle('active', !!_in.value); });
+        }
         self._libCfgUpdate = update;
         if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(libView);
         window.addEventListener('resize', update);
@@ -3721,9 +3795,13 @@
       var box = hdr.querySelector('.sr-ch-cols');
       var ORDER = ['filename', 'genre', 'albumArtist', 'rating', 'format', 'bitrate', 'year', 'album'];
       ORDER.forEach(function(c) { view.classList.remove('sr-hide-' + c); });
+      view.classList.remove('sr-hide-title');
       if (!box || !box.clientWidth) return;
       var MIN = { index: 36, title: 110, album: 90, artist: 80, genre: 64, year: 56, format: 56, bitrate: 70, duration: 56, rating: 70, filename: 90, albumArtist: 80 };
       var present = Array.prototype.map.call(box.children, function(el) { return el.dataset.col; });
+      // 标题和文件名都在时，先隐藏靠右的那一个：文件名在标题左边就先隐藏标题
+      var _fi = present.indexOf('filename'), _ti = present.indexOf('title');
+      if (_fi >= 0 && _ti >= 0 && _fi < _ti) ORDER[0] = 'title';
       var hidden = {};
       var need = function() { return present.reduce(function(sum, c) { return sum + (hidden[c] ? 0 : (MIN[c] || 70)); }, 0); };
       for (var i = 0; i < ORDER.length; i++) {
@@ -5955,6 +6033,7 @@
       if (!view || !bar || !view.classList.contains('active')) return;
       var avail = bar.clientWidth;
       if (!avail) return;
+      this._plSortFit();
       if (!force && this._plDensityMeasured && avail === this._plDensityLastAvail) return;
       // TOL：量到的“自然宽度”有一个会撑满的元素，宽松时恰好等于可用宽度；高分屏（如 150%）小数像素经 ceil 会多出 1px，
       // 导致明明放得下却判成放不下，所以留 2px 的容差
@@ -5977,6 +6056,7 @@
       // 设置里勾了“只使用小控件”：至少用到图标按钮（级别 2），空间更紧时仍照常往更窄的级别走
       if (localStorage.getItem('fb2k_compact_only') === 'true' && lv < 2) lv = 2;
       setLevel(lv);
+      this._plSortFit();
       this._plDensityLevel = lv;
       this._plDensityAt = { w: window.innerWidth, t: Date.now() };
       this._plDensityMeasured = true;
@@ -5988,10 +6068,20 @@
         if (avail - baseNeed >= 100) bar.classList.add('search-wide');
       }
     },
+    // 表头右边留出和列表滚动条一样的宽度，让表头各列与下面内容的列对齐
+    _plSyncHeaderSbw() {
+      var c = document.getElementById('playlistContainer'), h = document.getElementById('plHeader');
+      if (!c || !h) return;
+      var w = c.offsetWidth - c.clientWidth;
+      h.style.paddingRight = w > 0 ? w + 'px' : '';
+    },
     _initPlToolbarDensity() {
       var self = this;
       var bar = document.getElementById('plToolbar');
       if (!bar) return;
+      var scc = document.getElementById('plScrollContent');
+      if (scc && window.ResizeObserver) new ResizeObserver(function () { self._plSyncHeaderSbw(); }).observe(scc);
+      window.addEventListener('resize', function () { self._plSyncHeaderSbw(); });
       var schedule = function (force) {
         if (self._plDensityRaf) cancelAnimationFrame(self._plDensityRaf);
         self._plDensityRaf = requestAnimationFrame(function () {
@@ -6696,9 +6786,23 @@
       var id = this._plGroupBy || 'album';
       var opts = this._plGroupOptions || [];
       for (var i = 0; i < opts.length; i++) {
-        if (opts[i].id === id) { label.textContent = T(opts[i].name); return; }
+        if (opts[i].id === id) { label.textContent = T(opts[i].name); this._plSortFit(); return; }
       }
       label.textContent = T('专辑');
+      this._plSortFit();
+    },
+    // 排序按钮分两档宽度：三个按钮 + 两个间隙（100px，对着标头右边三个按钮），内容放不下时用四个按钮 + 三个间隙（136px，对着标头四个按钮）
+    _plSortFit: function() {
+      var b = $('#btnPlSort');
+      if (!b) return;
+      var kids = b.children, n = 0;
+      for (var i = 0; i < kids.length; i++) {
+        var kc = getComputedStyle(kids[i]);
+        n += kids[i].getBoundingClientRect().width + (parseFloat(kc.marginLeft) || 0) + (parseFloat(kc.marginRight) || 0);
+      }
+      if (!n) return;
+      n += (parseFloat(getComputedStyle(b).columnGap) || 0) * (kids.length - 1) + 18;
+      b.classList.toggle('pl-sort-wide', n > 100.5);
     },
     _togglePlSortDropdown: function(btn) {
       if (!btn) return;
@@ -9308,13 +9412,13 @@
             const isCollapsed = !!(this._plCollapsed && this._plCollapsed.has(albumKey));
 
             this._plLayout.push({
-              type: 'group', top: y, height: 60,
+              type: 'group', top: y, height: 65,
               album: albumKey, albumName: g.album, artist: g.artist, artistRaw: g.artistRaw, year,
               folderSegs: g._segs, folderFull: g._segsFull,
               count: g.tracks.length, duration: durTotal,
               coverPath: firstPath, collapsed: isCollapsed,
             });
-            y += 60;
+            y += 65;
 
             if (!isCollapsed) {
               g.tracks.forEach(trackIdx => {
@@ -9715,7 +9819,7 @@
         var item = this._plLayout[i];
         if (item.type === 'group') {
           var chevClass = item.collapsed ? 'grp-chevron collapsed' : 'grp-chevron';
-          var durStr = fmtTime(item.duration);
+          var durStr = fmtTimeLong(item.duration);
           html += '<div class="pl-group-header" style="top:' + item.top + 'px;height:' + item.height + 'px"'
             + ' data-album="' + item.album.replace(/"/g, '&quot;') + '"'
             + ' data-artist="' + String(item.artistRaw != null ? item.artistRaw : (item.artist || '')).replace(/"/g, '&quot;') + '"'
@@ -9900,7 +10004,7 @@
           var ft = items[g.tracks[0]];
           var isCollapsed = !!(self._plCollapsed && self._plCollapsed.has(albumKey));
           self._plLayout.push({
-            type: 'group', top: y, height: 60,
+            type: 'group', top: y, height: 65,
             album: albumKey, albumName: g.album, artist: g.artist, artistRaw: g.artistRaw,
             folderSegs: g._segs, folderFull: g._segsFull,
             year: (ft && ft.date) ? ft.date.substr(0, 4) : '',
@@ -9909,7 +10013,7 @@
             coverPath: ft ? (ft.absolutePath || ft.path) : '',
             collapsed: isCollapsed,
           });
-          y += 60;
+          y += 65;
           if (!isCollapsed) {
             g.tracks.forEach(function(trackIdx) {
               var it = self._mkPlTrackItem(items[trackIdx], trackIdx, albumKey, curPlayKey);
@@ -11598,6 +11702,8 @@
     _followOn: function() {
       return this._forceFollow === true || localStorage.getItem('fb2k_follow_playing') === 'true';
     },
+    // 媒体库的自动跟随：不看“列表自动定位”设置（那项只管播放列表）；只有点过定位按钮 / Ctrl+J 后才跟随，切到别的页面前一直有效
+    _libFollowOn: function() { return this._forceFollow === true || this._libMarkOn === true; },
     setFollow: function(on) { localStorage.setItem('fb2k_follow_playing', String(!!on)); },
     // 手形图标 / 顶栏曲目信息 / Ctrl+J：当前在媒体库 → 定位库中的正在播放曲目；其他任何页面 → 切到播放列表并定位
     // 先探路再动：播放列表里能定位 → 'playlist'；定位不到但队列非空 → 'queue'；都不是 → 'none'（什么都不做，也不切页面）
@@ -11883,13 +11989,13 @@
       }, { passive: true });
     },
     _libWatchArm: function() {
-      if (!this._followOn()) return;
+      if (!this._libFollowOn()) return;
       if (this._libWatchTimer) return;
       var self = this;
       this._libWatchTimer = setInterval(function() { self._libWatchTick(); }, 500);
     },
     _libWatchTick: function() {
-      if (!this._followOn()) { clearInterval(this._libWatchTimer); this._libWatchTimer = null; return; }
+      if (!this._libFollowOn()) { clearInterval(this._libWatchTimer); this._libWatchTimer = null; return; }
       var ct = $('#libraryContainer');
       if (!ct || !ct.isConnected) { clearInterval(this._libWatchTimer); this._libWatchTimer = null; return; }
       if (this._currentView !== 'library') return;
@@ -12179,6 +12285,9 @@
         leftHtml += '<div class="ph-col" data-col="' + cid + '" style="' + sty + '">' + T(def.label) + '<span class="ph-resize"></span></div>';
       }, this);
       header.innerHTML = '<div class="ph-left">' + leftHtml + '</div>';
+      // 窗口窄到要隐藏“文件名”时：标题和文件名都显示的话，留下靠左的那一个（文件名在标题左边就改为隐藏标题）
+      var _pv = $('#view-playlist');
+      if (_pv) { var _fi = cols.indexOf('filename'), _ti = cols.indexOf('title'); _pv.classList.toggle('pl-fn-first', _fi >= 0 && (_ti < 0 || _fi < _ti)); }
       var savedG = this._loadPlColWidths();
       header.querySelectorAll('.ph-col[data-col]').forEach(function(c) {
         var n = c.dataset.col;
@@ -12190,6 +12299,7 @@
         var sc = header.querySelector('[data-col="' + this._plSortCol + '"]');
         if (sc) sc.classList.add('sort-' + this._plSortDir);
       }
+      this._plSyncHeaderSbw();
     },
     _initPlColumnResize() {
       var header = $('#plHeader');
@@ -12333,16 +12443,18 @@
         { label: '升序排列 ▲', action: function() { self._plSortCol = colName; self._plSortDir = 'asc'; self._plApplyOrderFlow(); } },
         { label: '降序排列 ▼', action: function() { self._plSortCol = colName; self._plSortDir = 'desc'; self._plApplyOrderFlow(); } },
         { sep: true },
+      ];
+      // 时长列固定右对齐，不提供对齐选项
+      if (colName !== 'duration') items.push(
         { label: (curAlign === 'left' ? '✓ ' : '   ') + '居左对齐 ←', action: function() { self._setColAlign(colName, 'left'); } },
         { label: (curAlign === 'center' ? '✓ ' : '   ') + '居中对齐 ↔', action: function() { self._setColAlign(colName, 'center'); } },
         { label: (curAlign === 'right' ? '✓ ' : '   ') + '居右对齐 →', action: function() { self._setColAlign(colName, 'right'); } },
-        { sep: true },
-      ];
+        { sep: true }
+      );
       self._allColDefs.forEach(function(def) {
-        if (def.id === 'index') return;
         var vis = self._plColumns.indexOf(def.id) >= 0;
           items.push({
-          label: (vis ? '✓ ' : '   ') + T(def.label),
+          label: (vis ? '✓ ' : '   ') + (def.id === 'index' ? T('轨号') + ' #' : T(def.label)),
           action: function() {
             if (def.id === 'duration') return;
             var idx = self._plColumns.indexOf(def.id);
@@ -13828,6 +13940,7 @@
         Object.keys(obj).forEach(function(k) {
           if (obj[k] === 'left' || obj[k] === 'center' || obj[k] === 'right') out[k] = obj[k];
         });
+        delete out.duration;   // 时长列固定右对齐（数字列），旧设置里存过的值也不再生效
         return out;
       } catch (e) { return {}; }
     },
@@ -14105,8 +14218,8 @@
     _highlightPlayingInLib(tab) {
       const ct = $('#libraryContainer');
       if (!ct || !this.curTrack) return false;
-      // 没点过“定位”、也没开“自动跟随播放”时，库里不主动标出正在播放的那一项
-      if (!this._libMarkOn && !this._followOn()) {
+      // 没点过“定位”时，库里不主动标出正在播放的那一项
+      if (!this._libMarkOn) {
         ct.querySelectorAll('.lib-list-item.playing, .lib-tree-item.playing').forEach(el => el.classList.remove('playing'));
         return false;
       }
@@ -14179,7 +14292,7 @@
         if (target) {
           if (target.el) target.el.classList.add('playing');
           var self = this;
-          if (!this._followOn()) return true;
+          if (!this._libFollowOn()) return true;
           this._bindLibMouseTracking();
           var targetNodeId = target.nodeId;
           this._libFollowPending = targetNodeId;

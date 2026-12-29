@@ -825,20 +825,23 @@ body[data-cb-bottom="true"] #cb-btn-order.is-active { color: var(--accent-primar
 }
 /* 窗口窄到侧边栏被挤得自动隐藏时（不是用户自己隐藏的）：播放控制右移、音量收成图标；由 _applySidebarLayout 设置 body.cb-narrow */
   
+  /* 窄体时进度条从内容区左边缘起：边栏可见时在边栏右侧留 24px，边栏隐藏时贴 24px（与上方内容对齐） */
+  body[data-cb-bottom="true"].cb-narrow { --cb-nl: calc(var(--sidebar-width) + 24px); }
+  body[data-cb-bottom="true"].cb-narrow:has(#app-body.sidebar-auto-hide) { --cb-nl: 24px; }
   body[data-cb-bottom="true"].cb-narrow .cb-btn-extra { display: none; }
-  body[data-cb-bottom="true"].cb-narrow #cb-button-group { left: auto; right: 57px; width: max-content; transform: translateY(50%); }
-  body[data-cb-bottom="true"].cb-narrow #cb-duration { left: auto; right: calc(57px + var(--cb-group-w, 120px) + 8px); }
+  body[data-cb-bottom="true"].cb-narrow #cb-button-group { left: auto; right: 69px; width: max-content; transform: translateY(50%); }
+  body[data-cb-bottom="true"].cb-narrow #cb-duration { left: auto; right: calc(69px + var(--cb-group-w, 120px) + 8px); }
   
-  body[data-cb-bottom="true"].cb-narrow #cb-progress-bar { left: calc(156px + var(--cb-time-w, 34px) + 8px); right: calc(57px + var(--cb-group-w, 120px) + var(--cb-dur-w, 40px) + 16px); }
+  body[data-cb-bottom="true"].cb-narrow #cb-progress-bar { left: calc(var(--cb-nl) + var(--cb-time-w, 34px) + 8px); right: calc(69px + var(--cb-group-w, 120px) + var(--cb-dur-w, 40px) + 16px); }
   
-  body[data-cb-bottom="true"].cb-narrow #cb-time { left: 156px; }
+  body[data-cb-bottom="true"].cb-narrow #cb-time { left: var(--cb-nl); }
   
 /* 音量：收成只剩图标、悬停弹出，数字同步隐藏 */
   body[data-cb-bottom="true"].cb-narrow #cb-volume-text { display: none; }
-  body[data-cb-bottom="true"].cb-narrow #cb-mute-icon { left: auto; right: 12px; transform: translateY(50%); }
+  body[data-cb-bottom="true"].cb-narrow #cb-mute-icon { left: auto; right: 24px; transform: translateY(50%); }
   body[data-cb-bottom="true"].cb-narrow #cb-volume-bar {
     left: auto;
-    right: 22px;                  
+    right: 34px;                  
     top: auto;
     bottom: calc((var(--titlebar-height) + 10px) / 2 + 26px);  
     width: 4px;
@@ -855,10 +858,6 @@ body[data-cb-bottom="true"] #cb-btn-order.is-active { color: var(--accent-primar
   body[data-cb-bottom="true"].cb-narrow #cb-volume-fill { left: 0; top: auto; bottom: 0; width: 100%; height: var(--cb-vol-pct, 100%); }
   body[data-cb-bottom="true"].cb-narrow #cb-volume-thumb { left: 50%; top: auto; bottom: var(--cb-vol-pct, 100%); transform: translate(-50%, 50%); transition: opacity 0.15s, bottom 0.1s linear; opacity: 1; }
 
-@media (max-width: 520px) {
-  
-  body[data-cb-bottom="true"] #cb-duration { display: none; }
-}
 
 #cb-right {
   display: flex;
@@ -1086,6 +1085,8 @@ body[data-sidebar-mode="icons"] .nav-item .label { display: none; }
   animation: fadeIn 0.3s ease;
 }
 .view.active { display: flex; flex-direction: column; }
+/* 控制栏在底部时，页面内容离底部栏（有歌词栏时是歌词栏）上沿的距离为 16px，不论有无歌词栏 */
+body[data-cb-bottom="true"]:not(.pip-video) .view { padding-bottom: 16px; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
@@ -1793,13 +1794,15 @@ html.progress-instant #minimalProgressFill {
 #view-playlist .pl-list-switch {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 
 #view-playlist .pl-list-switch .tool-btn {
   width: 28px;
+  min-width: 28px;
+  flex-shrink: 0;
   height: 28px;
   padding: 0;
   display: inline-flex;
@@ -1821,9 +1824,17 @@ html.progress-instant #minimalProgressFill {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  min-width: 180px;
-  max-width: 240px;
+  min-width: 160px;
+  max-width: 220px;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* 原生 select 已由自定义下拉取代，隐藏后不再多占一个间隙；窗口窄时下拉框跟着缩，不再把按钮顶出内容区 */
+#view-playlist .pl-list-switch #playlistSelect { display: none; }
+#view-playlist .pl-list-switch { min-width: 0; }
+#view-playlist .pl-list-switch .custom-select-wrap { min-width: 0; flex: 0 1 auto; overflow: hidden; }
 
 #view-playlist .view-toolbar .tool-btn {
   height: 28px;
@@ -1866,6 +1877,16 @@ html.progress-instant #minimalProgressFill {
 #view-playlist.plc-2 #btnAddFiles .svg-icon { transform: none; }
 
 #view-playlist #btnClearPlaylist .svg-icon { transform: translateY(-1px); }
+
+/* 定位按钮：纯图标，28px 方块 */
+#btnPlLocate, #btnLibLocate { width: 28px; height: 28px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+#btnPlLocate .svg-icon, #btnLibLocate .svg-icon { width: 16px; height: 16px; }
+/* 播放列表工具栏右侧：定位 / 方格 / 列表三个是 28px 方块，排序按钮 = 三个按钮 + 两个间隙（100px） */
+#view-playlist:not(.plc-2) .view-toolbar #btnPlLocate,
+#view-playlist:not(.plc-2) .view-toolbar #btnPlViewGrid,
+#view-playlist:not(.plc-2) .view-toolbar #btnPlViewList { box-sizing: border-box; width: 28px; padding: 0; }
+#view-playlist:not(.plc-2) .view-toolbar #btnPlSort { min-width: 100px; padding: 0 8px; }
+#view-playlist:not(.plc-2) .view-toolbar #btnPlSort.pl-sort-wide { min-width: 136px; }
 #view-playlist.plc-2 #btnClearPlaylist .svg-icon { transform: none; }
 
 
@@ -1880,8 +1901,10 @@ html.progress-instant #minimalProgressFill {
 #view-playlist.plc-5 .view-toolbar .pl-search-toggle { display: inline-flex; }
 
 
-#view-playlist.plc-1 #plHeader .ph-col[data-col="filename"],
-#view-playlist.plc-1 .pl-track .pl-left > span[data-col="filename"] { display: none; }
+#view-playlist.plc-1:not(.pl-fn-first) #plHeader .ph-col[data-col="filename"],
+#view-playlist.plc-1:not(.pl-fn-first) .pl-track .pl-left > span[data-col="filename"],
+#view-playlist.plc-1.pl-fn-first #plHeader .ph-col[data-col="title"],
+#view-playlist.plc-1.pl-fn-first .pl-track .pl-left > span[data-col="title"] { display: none; }
 #view-playlist.plc-2 #plHeader .ph-col[data-col="genre"],
 #view-playlist.plc-2 .pl-track .pl-left > span[data-col="genre"] { display: none; }
 #view-playlist.plc-3 #plHeader .ph-col[data-col="albumArtist"],
@@ -1947,16 +1970,18 @@ html.progress-instant #minimalProgressFill {
   cursor: pointer;
   user-select: none;
 }
-#plHeader [data-col]::after {
-  content: '';
+/* 排序三角：没排序时不占位；排序时跟在文字后面，右对齐的列文字会往左让出三角的位置，三角右侧与列右边缘对齐 */
+#plHeader [data-col].sort-asc::after,
+#plHeader [data-col].sort-desc::after {
   margin-left: 4px;
   font-size: 10px;
   display: inline-block;
   vertical-align: middle;
   width: 10px;
+  color: var(--accent-primary);
 }
-#plHeader [data-col].sort-asc::after { content: '▲'; color: var(--accent-primary); }
-#plHeader [data-col].sort-desc::after { content: '▼'; color: var(--accent-primary); }
+#plHeader [data-col].sort-asc::after { content: '▲'; }
+#plHeader [data-col].sort-desc::after { content: '▼'; }
 
 
 .pl-col-menu {
@@ -2052,7 +2077,7 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   position: absolute;
   left: 0;
   right: 0;
-  height: 60px;
+  height: 65px;
   cursor: pointer;
   user-select: none;
 }
@@ -2060,11 +2085,17 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  height: 60px;
+  padding: 5px 0 0 12px;         /* 顶部留 5px：封面与上一组的末行之间拉开；右侧不留边：曲数/总时长的右端与下方“时长”列对齐 */
+  height: 65px;
   background: rgb(var(--bg-primary-c) / 0.08);
-  border-bottom: 1px solid var(--accent-glow);
+  border-bottom: 1px solid var(--accent-primary);
 }
+/* 组头的箭头和文字（名称/艺术家/年份/曲数）底部对齐封面底边；封面仍居中 */
+.pl-group-header .grp-chevron,
+.pl-group-header .grp-name,
+.pl-group-header .grp-artist,
+.pl-group-header .grp-year,
+.pl-group-header .grp-count { align-self: flex-end; line-height: 16px; margin-bottom: 1px; }
 .pl-group-header .grp-chevron {
   width: 16px;
   text-align: center;
@@ -2243,8 +2274,10 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   gap: 2px;
 }
 .tabs-row {
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
 }
 .tab-btn {
   background: rgba(30, 42, 74, 0.1);
@@ -2261,6 +2294,11 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
 }
 .tab-btn:hover { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
 .tab-btn.active { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
+.tab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tab-btn .svg-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; flex-shrink: 0; }
+.tab-btn .svg-icon svg { display: block; width: 100%; height: 100%; }
+#view-library.lib-tabs-icons .tab-btn { width: 28px; padding: 0; }
+#view-library.lib-tabs-icons .tab-btn .btn-label { display: none; }
 
 
 #view-queue .tool-btn {
@@ -2351,7 +2389,7 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
   border-radius: var(--radius-sm);
   font-size: 13px;
   outline: none;
-  width: 200px;                       /* 定宽：聚焦、输入时都不变宽，工具栏不会跟着跳 */
+  width: var(--lib-sw, 200px);        /* 定宽：聚焦、输入时都不变宽，工具栏不会跟着跳；文件夹视图里取“全部 + 路径”的宽度 */
   transition: var(--transition);
   flex-shrink: 0;
   box-sizing: border-box;
@@ -2971,9 +3009,9 @@ body.pl-dragging, body.pl-dragging * { cursor: grabbing !important; user-select:
 .sr-col-header .sr-ch-sp-r { width: 20px; flex-shrink: 0; }
 .sr-col-header .sr-ch-cols { flex: 1; display: flex; min-width: 0; }
 .sr-col-header .sr-ch-col { min-width: 0; overflow: hidden; white-space: nowrap; cursor: pointer; user-select: none; }
-.sr-col-header .sr-ch-col::after { content: ''; margin-left: 4px; font-size: 10px; display: inline-block; vertical-align: middle; width: 10px; }
-.sr-col-header .sr-ch-col.sort-asc::after { content: '\25B2'; color: var(--accent-primary); }
-.sr-col-header .sr-ch-col.sort-desc::after { content: '\25BC'; color: var(--accent-primary); }
+.sr-col-header .sr-ch-col.sort-asc::after, .sr-col-header .sr-ch-col.sort-desc::after { margin-left: 4px; font-size: 10px; display: inline-block; vertical-align: middle; width: 10px; color: var(--accent-primary); }
+.sr-col-header .sr-ch-col.sort-asc::after { content: '\25B2'; }
+.sr-col-header .sr-ch-col.sort-desc::after { content: '\25BC'; }
 .search-result-item .sr-cell[data-col="index"], .sr-col-header .sr-ch-col[data-col="index"] { flex: var(--col-index-g, 0.8) 0 0; }
 .search-result-item .sr-cell[data-col="title"], .sr-col-header .sr-ch-col[data-col="title"] { flex: var(--col-title-g, 4) 0 0; }
 .search-result-item .sr-cell[data-col="artist"], .sr-col-header .sr-ch-col[data-col="artist"] { flex: var(--col-artist-g, 2.4) 0 0; }
@@ -4354,8 +4392,23 @@ html[data-start-view="settings"] #view-settings { display: flex; flex-direction:
 #view-library .lib-toolbar { display: contents; }
 #view-library .lib-tb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 #view-library .lib-tb-row:first-child { grid-column: 2; grid-row: 1; justify-self: end; }
+/* 第一行两个按钮（库配置 / 库检查）宽度取同一值 */
+#view-library .lib-tb-row:first-child { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+/* 与下面标签行对齐：上面两个按钮的左右边正好对着“流派 / 文件夹”两个标签 */
+#view-library .tab-btn, #view-library .lib-tb-row:first-child .lib-cfg-btn { min-width: 95px; }
+#view-library.lib-cfg-compact .lib-tb-row:first-child .lib-cfg-btn, #view-library.lib-tabs-icons .tab-btn { min-width: 0; }
+#view-library.lib-measuring * { transition: none !important; }
+/* 搜索框放不下一行时（收成图标后仍放不下）收成放大镜；点开后占满左边一行，其余的收起，失焦且没有内容时恢复 */
+#view-library .lib-search-toggle { display: none; width: 28px; height: 28px; padding: 0; box-sizing: border-box; align-items: center; justify-content: center; flex-shrink: 0; }
+#view-library .lib-search-toggle .svg-icon { width: 16px; height: 16px; }
+#view-library.lib-search-collapsed .lib-search-wrap { display: none; }
+#view-library.lib-search-collapsed .lib-search-toggle { display: inline-flex; }
+#view-library.lib-search-expanded .lib-tb-row:last-child { justify-self: stretch; flex-wrap: nowrap; }
+#view-library.lib-search-expanded .lib-tb-row:last-child > *:not(.lib-search-wrap):not(#libSearchBar) { display: none !important; }
+#view-library.lib-search-expanded .lib-search-wrap { display: block; flex: 1 1 auto; min-width: 0; }
+#view-library.lib-search-expanded .lib-search { width: 100%; }
 #view-library .lib-tb-row:last-child { grid-column: 1; grid-row: 2; justify-self: start; }
-#view-library .view-tabs { grid-column: 2; grid-row: 2; justify-self: end; margin-top: 0; align-items: center; }
+#view-library .view-tabs { grid-column: 2; grid-row: 2; justify-self: end; align-self: start; margin-top: 0; align-items: center; }   /* 左边搜索框换行成两行时，右边标签行对着左边第一行（筛选按钮那一行） */
 #view-library #libAlbumCount { grid-column: 1 / -1; grid-row: 3; margin: 0; text-align: right; }
 #view-library #libHitInfo { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin: 0; }   /* 搜索命中数：与右边的专辑总数同一行，靠左 */
 #libraryContainer .lib-tree-item { padding-right: 4px; }
@@ -4480,7 +4533,7 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 }
 #view-library.lib-cfg-compact .lib-cfg-btn { width: 28px; padding: 0; }
 #view-library.lib-cfg-compact .lib-cfg-btn .btn-label { display: none; }
-#view-library.lib-cfg-compact .lib-cfg-btn .svg-icon { width: 16px; height: 16px; }
+#view-library .lib-cfg-btn .svg-icon { width: 16px; height: 16px; flex-shrink: 0; }
 
 /* 曲目搜索页：使用提示、语法提示、搜索框、搜索按钮排成一行；两个提示按钮常驻悬停时的配色 */
 .search-wrap { max-width: 760px; }
@@ -4500,6 +4553,7 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 
 /* 曲目搜索表格：窄窗口时按优先级隐藏次要列 */
 #view-search.sr-hide-filename [data-col="filename"] { display: none; }
+#view-search.sr-hide-title [data-col="title"] { display: none; }
 #view-search.sr-hide-genre [data-col="genre"] { display: none; }
 #view-search.sr-hide-albumArtist [data-col="albumArtist"] { display: none; }
 #view-search.sr-hide-rating [data-col="rating"] { display: none; }
@@ -4538,6 +4592,7 @@ html.hide-scrollbar::-webkit-scrollbar, html.hide-scrollbar *::-webkit-scrollbar
 .queue-item .sr-cell[data-col="duration"] { flex: var(--col-duration-g, 1.5) 0 0; }
 .queue-item .sr-cell[data-col="rating"] { flex: var(--col-rating-g, 1) 0 0; }
 #view-queue.sr-hide-filename [data-col="filename"] { display: none; }
+#view-queue.sr-hide-title [data-col="title"] { display: none; }
 #view-queue.sr-hide-genre [data-col="genre"] { display: none; }
 #view-queue.sr-hide-albumArtist [data-col="albumArtist"] { display: none; }
 #view-queue.sr-hide-rating [data-col="rating"] { display: none; }
